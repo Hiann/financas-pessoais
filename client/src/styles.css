@@ -836,3 +836,63 @@ html, body { overflow-x: hidden; }
 .app__main { overflow-x: clip; }
 .sidebar__nav { scrollbar-width: none; }
 .sidebar__nav::-webkit-scrollbar { display: none; }
+
+/* =========================================================
+   Menu lateral v2: a largura do menu e a margem do conteúdo
+   andam juntas; os textos somem antes de fechar e voltam em
+   cascata depois de abrir.
+   ========================================================= */
+@media (min-width: 961px) {
+  .app, .app--mini { display: block; }
+  .sidebar {
+    position: fixed; left: 0; top: 0; width: var(--side-w);
+    transition: width 0.42s cubic-bezier(0.65, 0, 0.35, 1);
+    will-change: width;
+  }
+  .sidebar.is-collapsed { width: var(--side-mini); }
+  .app__main { margin-left: var(--side-w); transition: margin-left 0.42s cubic-bezier(0.65, 0, 0.35, 1); }
+  .app--mini .app__main { margin-left: var(--side-mini); }
+
+  /* Textos: ao abrir entram um depois do outro; ao fechar saem juntos e rápido. */
+  .sidebar .sidebar__label {
+    opacity: 1; transform: none; filter: none;
+    transition: opacity 0.28s ease, transform 0.36s var(--ease), filter 0.28s ease;
+    transition-delay: calc(0.16s + var(--i, 0) * 0.025s);
+  }
+  .sidebar.is-collapsed .sidebar__label {
+    opacity: 0; transform: translateX(-12px); filter: blur(2px);
+    transition-duration: 0.14s; transition-delay: 0s;
+  }
+  .sidebar__nav { grid-template-columns: minmax(0, 1fr); }
+  .sidebar__item { min-width: 0; }
+  .sidebar__item .sidebar__label { flex: 1; min-width: 0; overflow: hidden; }
+  .sidebar__top { overflow: hidden; }
+  .sidebar__top .brand__text { min-width: 0; }
+  .sidebar__toggle { overflow: hidden; }
+  .sidebar__badge { transition: all 0.3s var(--ease); }
+
+  /* Ícones ficam centralizados quando o menu está fino. */
+  .sidebar__item { transition: background 0.15s, color 0.15s, border-color 0.15s, padding 0.42s cubic-bezier(0.65, 0, 0.35, 1); }
+  .sidebar.is-collapsed .sidebar__item { padding: 0 11px; }
+  .sidebar__icon svg { transition: transform 0.3s var(--ease); }
+  .sidebar__item:hover .sidebar__icon svg { transform: scale(1.12); }
+  .sidebar.is-collapsed .sidebar__top { padding: 0 16px; }
+  .sidebar__top { transition: padding 0.42s cubic-bezier(0.65, 0, 0.35, 1); }
+
+  /* Seta do botão vira para o outro lado. */
+  .sidebar__toggle svg { transform: none; }
+  .sidebar__chevron { transition: transform 0.42s cubic-bezier(0.65, 0, 0.35, 1) !important; }
+  .sidebar.is-collapsed .sidebar__chevron { transform: rotate(180deg) !important; }
+
+  /* Com o menu fino, o nome aparece num balão ao passar o mouse. */
+  .sidebar { overflow: visible; }
+  .sidebar__nav { overflow: visible; }
+  .sidebar__tip {
+    position: absolute; left: calc(100% + 14px); top: 50%; z-index: 80; white-space: nowrap;
+    padding: 6px 10px; background: var(--text-1); color: var(--bg); font-size: 11px; font-weight: 600;
+    opacity: 0; transform: translate(-6px, -50%); pointer-events: none; transition: opacity 0.15s, transform 0.2s var(--ease);
+  }
+  .sidebar.is-collapsed .sidebar__item:hover .sidebar__tip { opacity: 1; transform: translate(0, -50%); }
+  .sidebar:not(.is-collapsed) .sidebar__tip { display: none; }
+}
+@media (max-width: 960px) { .sidebar__tip { display: none; } }

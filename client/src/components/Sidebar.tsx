@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { IconCard, IconChart, IconHome, IconLayers, IconList, IconMenu, IconRepeat, IconSettings, IconTarget, IconTrash } from './Icons';
+import { IconCard, IconChart, IconHome, IconLayers, IconList, IconRepeat, IconSettings, IconTarget, IconTrash } from './Icons';
 
 export type Page = 'overview' | 'transactions' | 'recurring' | 'installments' | 'cards' | 'goals' | 'reports' | 'trash' | 'settings';
 
@@ -59,13 +59,16 @@ export function Sidebar({ page, onPage, collapsed, onToggle, mobileOpen, onClose
             >
               <span className="sidebar__icon">{p.icon}</span>
               <span className="sidebar__label">{p.label}</span>
+              <span className="sidebar__tip" aria-hidden>{p.label}</span>
               {badges[p.id] ? <span className="sidebar__badge">{badges[p.id]}</span> : null}
             </button>
           ))}
         </nav>
         <button className="sidebar__toggle" onClick={onToggle} aria-label={collapsed ? 'Abrir menu' : 'Recolher menu'} title={collapsed ? 'Abrir menu' : 'Recolher menu'}>
-          <IconMenu />
-          <span className="sidebar__label">Recolher</span>
+          <svg className="sidebar__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+          <span className="sidebar__label">Recolher menu</span>
         </button>
       </aside>
     </>
