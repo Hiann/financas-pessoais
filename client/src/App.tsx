@@ -1,66 +1,128 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from './api/client';
 import { Alerts } from './components/Alerts';
 import { Budgets } from './components/Budgets';
-import { RecurringManager } from './components/RecurringManager';
-import { Shortcuts } from './components/Shortcuts';
 import { CategoryDonut } from './components/CategoryDonut';
 import { CategoryManager } from './components/CategoryManager';
 import { CumulativeChart } from './components/CumulativeChart';
+import { BankImport } from './components/BankImport';
+import { IconEye, IconEyeOff, IconMenu, IconPlus, IconTag } from './components/Icons';
+import { InfoTip } from './components/InfoTip';
 import { Installments } from './components/Installments';
-import { WeeklyChart } from './components/WeeklyChart';
-import { IconPlus, IconRepeat, IconTag } from './components/Icons';
+import { Login } from './components/Login';
 import { Modal } from './components/Modal';
 import { MonthlyChart } from './components/MonthlyChart';
 import { MonthPicker } from './components/MonthPicker';
-import { StatCards } from './components/StatCards';
+import { MonthText } from './components/MonthText';
+import { Onboarding } from './components/Onboarding';
+import { QuickAdd } from './components/QuickAdd';
+import { RecurringManager } from './components/RecurringManager';
+import { Shortcuts } from './components/Shortcuts';
+import { PAGES, Sidebar, type Page } from './components/Sidebar';
+import { StatCards, StatSkeleton } from './components/StatCards';
 import { ToastProvider, useToast } from './components/Toast';
-import { TransactionForm, type FormResult } from './components/TransactionForm';
-import { TransactionsTable } from './components/TransactionsTable';
+import { fileToBase64, TransactionForm, type FormResult } from './components/TransactionForm';
+import { EMPTY_FILTERS, TransactionsTable } from './components/TransactionsTable';
+import { WeeklyChart } from './components/WeeklyChart';
 import { useFinance } from './hooks/useFinance';
-import type { Filters, Transaction } from './types';
-import { addMonths, currentMonth, monthLabel } from './utils/format';
+import { CardsPage } from './pages/CardsPage';
+import { GoalsPage } from './pages/GoalsPage';
+import { ReportsPage } from './pages/ReportsPage';
+import { SettingsPage, type ThemePref } from './pages/SettingsPage';
+import { TrashPage } from './pages/TrashPage';
+import type { Card, Filters, Transaction } from './types';
+import { addMonths, currentMonth, isPrivate, monthLabel, setPrivacy } from './utils/format';
 
-const EMPTY_FILTERS: Filters = { type: 'all', categoryId: null, search: '', date: null, page: 1 };
+type ModalState = { kind: 'create' } | { kind: 'edit'; transaction: Transaction } | { kind: 'categories' } | { kind: 'shortcuts' } | { kind: 'import' } | null;
 
-type ModalState = { kind: 'create' } | { kind: 'edit'; transaction: Transaction } | { kind: 'categories' } | { kind: 'recurring' } | { kind: 'shortcuts' } | null;
+const media = window.matchMedia('(prefers-color-scheme: light)');
+const applyTheme = (pref: ThemePref) => {
+  document.documentElement.dataset.theme = pref === 'system' ? (media.matches ? 'light' : 'dark') : pref;
+};
 
-function Dashboard() {
+function readPage(): Page {
+  const hash = location.hash.slice(1) as Page;
+  return PAGES.some((p) => p.id === hash) ? hash : 'overview';
+}
+
+function Section({ n, title, tip, children, className }: { n: string; title: string; tip?: string; children: ReactNode; className?: string }) {
+  return (
+    <section className={className}>
+      <div className="section-label">
+        <span className="accent">{n}</span> / {title} {tip && <InfoTip text={tip} />}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Dashboard({ authRequired, onLogout }: { authRequired: boolean; onLogout: () => void }) {
   const toast = useToast();
+  const [page, setPageState] = useState<Page>(readPage);
   const [month, setMonth] = useState(currentMonth);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [modal, setModal] = useState<ModalState>(null);
-  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? 'dark');
+  const [theme, setTheme] = useState<ThemePref>(() => (localStorage.getItem('financas_theme') as ThemePref) || 'system');
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('financas_sidebar') === 'mini');
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [privacy, setPrivacyState] = useState(isPrivate);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const listRef = useRef<HTMLElement>(null);
-  const { categories, summary, monthly, daily, installments, recurring, page, loading, error, refresh } = useFinance(month, filters);
+  const [cards, setCards] = useState<Card[]>([]);
+  const { categories, summary, monthly, daily, installments, recurring, page: list, loading, error, refresh, version } = useFinance(month, filters);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    applyTheme(theme);
     localStorage.setItem('financas_theme', theme);
+    if (theme !== 'system') return;
+    const onChange = () => applyTheme('system');
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
   }, [theme]);
+
+  useEffect(() => localStorage.setItem('financas_sidebar', collapsed ? 'mini' : 'full'), [collapsed]);
+  useEffect(() => {
+    api.cards(month).then(setCards).catch(() => setCards([]));
+  }, [month, version]);
+  useEffect(() => {
+    const onHash = () => setPageState(readPage());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  function setPage(p: Page) {
+    if (p !== page) history.pushState(null, '', `#${p}`);
+    setPageState(p);
+    window.scrollTo({ top: 0 });
+  }
+
+  function togglePrivacy() {
+    setPrivacy(!privacy);
+    setPrivacyState(!privacy);
+  }
 
   function changeMonth(next: string) {
     setMonth(next);
-    setFilters((f) => ({ ...f, date: null, page: 1 }));
+    setFilters((f) => ({ ...f, from: null, to: null, page: 1 }));
   }
 
-  const scrollToList = () => setTimeout(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-
-  function showDay(date: string) {
-    setMonth(date.slice(0, 7));
-    setFilters({ ...EMPTY_FILTERS, date });
-    scrollToList();
+  /** Abre a página de lançamentos já filtrada. */
+  function showList(patch: Partial<Filters>, inMonth?: string) {
+    if (inMonth) setMonth(inMonth);
+    setFilters({ ...EMPTY_FILTERS, ...patch });
+    setPage('transactions');
   }
-
-  function filterCategory(id: number) {
-    setFilters({ ...EMPTY_FILTERS, type: 'expense', categoryId: id });
-    scrollToList();
-  }
+  const showDay = (date: string) => showList({ from: date, to: date }, date.slice(0, 7));
+  const filterCategory = (id: number) => showList({ type: 'expense', categoryId: id });
 
   async function launchRecurring() {
     const { launched } = await api.launchRecurring(month);
     toast(launched ? `${launched} conta(s) fixa(s) lançada(s)` : 'Nada pendente', launched ? 'success' : 'info');
+    refresh();
+  }
+
+  async function loadDemo() {
+    const { created } = await api.loadDemo();
+    toast(`${created} lançamentos de exemplo carregados`);
     refresh();
   }
 
@@ -70,24 +132,30 @@ function Dashboard() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (e.ctrlKey || e.metaKey || e.altKey || el.closest('input, textarea, select, [contenteditable]')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || el.closest?.('input, textarea, select, [contenteditable]')) return;
       const st = keyState.current;
       if (st.modal || st.calendarOpen) return;
       const k = e.key.toLowerCase();
+      const byNumber = PAGES.find((p) => p.key === k);
       const actions: Record<string, () => void> = {
         n: () => setModal({ kind: 'create' }),
         c: () => setModal({ kind: 'categories' }),
-        f: () => setModal({ kind: 'recurring' }),
+        f: () => setPage('recurring'),
         m: () => setCalendarOpen(true),
+        p: () => togglePrivacyRef.current(),
+        l: () => {
+          setPage('overview');
+          setTimeout(() => (document.querySelector('.quick input') as HTMLInputElement | null)?.focus(), 50);
+        },
         '?': () => setModal({ kind: 'shortcuts' }),
         arrowleft: () => changeMonth(addMonths(st.month, -1)),
         arrowright: () => changeMonth(addMonths(st.month, 1)),
         '/': () => {
-          const input = document.getElementById('busca') as HTMLInputElement | null;
-          input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          input?.focus();
+          setPage('transactions');
+          setTimeout(() => (document.getElementById('busca') as HTMLInputElement | null)?.focus(), 50);
         },
       };
+      if (byNumber) actions[k] = () => setPage(byNumber.id);
       if (actions[k]) {
         e.preventDefault();
         actions[k]();
@@ -95,186 +163,186 @@ function Dashboard() {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const togglePrivacyRef = useRef(togglePrivacy);
+  togglePrivacyRef.current = togglePrivacy;
 
   async function saveTransaction(result: FormResult) {
+    let id: number | null = null;
     if (result.kind === 'purchase') {
       const { installments } = await api.createPurchase(result.data);
-      const first = installments[0].date.slice(0, 7);
-      toast(`${installments.length} parcelas lançadas, a primeira em ${monthLabel(first)}`);
+      toast(`${installments.length} parcelas lançadas, a primeira em ${monthLabel(installments[0].date.slice(0, 7))}`);
     } else if (modal?.kind === 'edit') {
-      const data = result.data;
-      await api.updateTransaction(modal.transaction.id, data);
+      id = modal.transaction.id;
+      await api.updateTransaction(id, result.data);
       toast('Lançamento atualizado');
     } else {
       const created = await api.createTransaction(result.data);
+      id = created.id;
       toast(`${created.type === 'income' ? 'Receita' : 'Despesa'} adicionada`);
       const createdMonth = created.date.slice(0, 7);
       if (createdMonth !== month) toast(`Lançado em ${monthLabel(createdMonth)}`, 'info');
     }
+    if (id && result.receipt) {
+      if (result.receipt.size > 5 * 1024 * 1024) toast('Comprovante maior que 5 MB não foi enviado', 'error');
+      else await api.uploadReceipt(id, { name: result.receipt.name, mime: result.receipt.type, data: await fileToBase64(result.receipt) });
+    } else if (id && result.removeReceipt) await api.deleteReceipt(id);
     setModal(null);
     refresh();
   }
 
+  const pending = recurring.filter((r) => !r.launched).length;
+  const current = PAGES.find((p) => p.id === page)!;
+  const empty = summary !== null && summary.count === 0 && monthly.every((m) => m.income === 0 && m.expense === 0);
+  const listProps = {
+    month,
+    categories,
+    filters,
+    onFilters: setFilters,
+    onEdit: (t: Transaction) => setModal({ kind: 'edit', transaction: t }),
+    onCreate: () => setModal({ kind: 'create' }),
+    onChange: refresh,
+  };
+
   return (
-    <div className="layout">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand__mark" aria-hidden />
-          <div className="brand__text">
-            <h1>
-              financas<span className="accent">.</span>pessoais
-            </h1>
-            <span className="brand__meta">controle de receitas e despesas</span>
+    <div className={`app ${collapsed ? 'app--mini' : ''}`}>
+      <Sidebar page={page} onPage={setPage} collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} mobileOpen={mobileMenu} onCloseMobile={() => setMobileMenu(false)} badges={{ recurring: pending }} />
+
+      <div className="app__main">
+        <header className="topbar">
+          <div className="topbar__left">
+            <button className="icon-btn topbar__menu" onClick={() => setMobileMenu(true)} aria-label="Abrir menu">
+              <IconMenu />
+            </button>
+            <h2 className="topbar__title">{current.label}</h2>
           </div>
-        </div>
-        <MonthPicker month={month} onChange={changeMonth} open={calendarOpen} onOpenChange={setCalendarOpen} onPickDay={showDay} />
-        <div className="topbar__right">
-          <button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-            {theme === 'dark' ? 'Claro' : 'Escuro'}
-          </button>
-          <button className="theme-btn" onClick={() => setModal({ kind: 'shortcuts' })} title="Atalhos de teclado (?)">
-            ?
-          </button>
-          <button className="btn btn--ghost" onClick={() => setModal({ kind: 'recurring' })} title="Contas fixas (F)">
-            <IconRepeat /> Contas fixas
-            {recurring.some((r) => !r.launched) && <span className="badge-count">{recurring.filter((r) => !r.launched).length}</span>}
-          </button>
-          <button className="btn btn--ghost" onClick={() => setModal({ kind: 'categories' })} title="Categorias (C)">
-            <IconTag /> Categorias
-          </button>
-          <button className="btn btn--primary" onClick={() => setModal({ kind: 'create' })} title="Novo lançamento (N)">
-            <IconPlus /> Novo lançamento
-          </button>
-        </div>
-      </header>
-
-      <main className="content">
-        {error && (
-          <div className="banner" role="alert">
-            <span className="banner__dot" />
-            <span>
-              Não foi possível falar com a API: <strong>{error}</strong>
-            </span>
+          <MonthPicker month={month} onChange={changeMonth} open={calendarOpen} onOpenChange={setCalendarOpen} onPickDay={showDay} />
+          <div className="topbar__right">
+            <button className="theme-btn" onClick={togglePrivacy} title={privacy ? 'Mostrar valores (P)' : 'Esconder valores (P)'} aria-pressed={privacy}>
+              {privacy ? <IconEyeOff /> : <IconEye />}
+            </button>
+            <button className="theme-btn" onClick={() => setModal({ kind: 'shortcuts' })} title="Atalhos de teclado (?)">
+              ?
+            </button>
+            <button className="btn btn--ghost hide-sm" onClick={() => setModal({ kind: 'categories' })} title="Categorias (C)">
+              <IconTag /> Categorias
+            </button>
+            <button className="btn btn--primary" onClick={() => setModal({ kind: 'create' })} title="Novo lançamento (N)">
+              <IconPlus /> <span className="hide-sm">Novo lançamento</span>
+            </button>
           </div>
-        )}
+        </header>
 
-        {summary && (
-          <Alerts
-            month={month}
-            summary={summary}
-            installments={installments}
-            recurring={recurring}
-            onFilterCategory={filterCategory}
-            onLaunchRecurring={launchRecurring}
-            onOpenRecurring={() => setModal({ kind: 'recurring' })}
-          />
-        )}
+        <main className="content" key={page}>
+          {error && (
+            <div className="banner" role="alert">
+              <span className="banner__dot" />
+              <span>
+                Não foi possível falar com a API: <strong>{error}</strong>
+              </span>
+            </div>
+          )}
 
-        <div className="section-label">
-          <span className="accent">01</span> / resumo de {monthLabel(month)}
-        </div>
-        {summary ? <StatCards summary={summary} /> : loading && <div className="skeleton skeleton--stats" />}
-
-        <div className="grid-2 grid-2--even">
-          <section>
-            <div className="section-label">
-              <span className="accent">02</span> / gastos por semana
-            </div>
-            <div className="card">
-              <WeeklyChart month={month} daily={daily} />
-            </div>
-          </section>
-          <section>
-            <div className="section-label">
-              <span className="accent">03</span> / gasto acumulado no mês
-            </div>
-            <div className="card">
-              {summary && <CumulativeChart month={month} daily={daily} income={summary.income} previousExpense={summary.previous.expense} />}
-            </div>
-          </section>
-        </div>
-
-        <div className="grid-2 grid-2--even">
-          <section>
-            <div className="section-label">
-              <span className="accent">04</span> / últimos 12 meses
-            </div>
-            <div className="card">
-              <MonthlyChart data={monthly} selected={month} onSelect={changeMonth} />
-            </div>
-          </section>
-          <section>
-            <div className="section-label">
-              <span className="accent">05</span> / para onde foi o dinheiro
-            </div>
-            <div className="card">
-              {summary && (
-                <CategoryDonut
-                  items={summary.byCategory}
-                  total={summary.expense}
-                  onPick={filterCategory}
-                />
+          {page === 'overview' && (
+            <>
+              <QuickAdd categories={categories} onCreated={refresh} />
+              {empty ? (
+                <Onboarding onDemo={loadDemo} onCreate={() => setModal({ kind: 'create' })} onRecurring={() => setPage('recurring')} onImport={() => setModal({ kind: 'import' })} />
+              ) : (
+                <>
+                  {summary && (
+                    <Alerts
+                      month={month}
+                      summary={summary}
+                      installments={installments}
+                      recurring={recurring}
+                      onFilterCategory={filterCategory}
+                      onLaunchRecurring={launchRecurring}
+                      onOpenRecurring={() => setPage('recurring')}
+                    />
+                  )}
+                  <Section n="01" title={`resumo de ${monthLabel(month)}`}>
+                    {summary ? <StatCards month={month} summary={summary} recurring={recurring} /> : <StatSkeleton />}
+                    {summary && <MonthText month={month} summary={summary} />}
+                  </Section>
+                  <div className="grid-2 grid-2--even">
+                    <Section n="02" title="gastos por semana" tip="Semanas de domingo a sábado. Clique numa barra para ver os lançamentos da semana.">
+                      <div className="card">{loading && !summary ? <div className="skeleton skeleton--chart" /> : <WeeklyChart month={month} daily={daily} onPick={(from, to) => showList({ from, to })} />}</div>
+                    </Section>
+                    <Section n="03" title="gasto acumulado no mês" tip="Soma do que foi gasto até cada dia. A linha tracejada é a projeção no ritmo atual. Clique num dia para ver os lançamentos dele.">
+                      <div className="card">
+                        {summary ? <CumulativeChart month={month} daily={daily} income={summary.income} previousExpense={summary.previous.expense} onPickDay={showDay} /> : <div className="skeleton skeleton--chart" />}
+                      </div>
+                    </Section>
+                  </div>
+                  <div className="grid-2 grid-2--even">
+                    <Section n="04" title="para onde foi o dinheiro" tip="Despesas do mês por categoria. Clique numa categoria para ver os lançamentos dela.">
+                      <div className="card">{summary ? <CategoryDonut items={summary.byCategory} total={summary.expense} onPick={filterCategory} /> : <div className="skeleton skeleton--chart" />}</div>
+                    </Section>
+                    <Section n="05" title="limites do mês" tip="Defina quanto quer gastar no máximo em cada categoria. A barra fica vermelha quando passa.">
+                      <div className="card">{summary ? <Budgets month={month} categories={categories} totals={summary.byCategory} onChange={refresh} /> : <div className="skeleton skeleton--chart" />}</div>
+                    </Section>
+                  </div>
+                  <Section n="06" title="últimos lançamentos">
+                    <div className="card">
+                      <TransactionsTable {...listProps} page={list && { ...list, items: list.items.slice(0, 6) }} compact />
+                      <button className="link-btn see-all" onClick={() => setPage('transactions')}>
+                        ver todos os lançamentos →
+                      </button>
+                    </div>
+                  </Section>
+                </>
               )}
+            </>
+          )}
+
+          {page === 'transactions' && (
+            <div className="card">
+              <TransactionsTable {...listProps} page={list} />
             </div>
-          </section>
-        </div>
+          )}
 
-        <div className="grid-2 grid-2--even">
-          <section>
-            <div className="section-label">
-              <span className="accent">06</span> / parcelas a pagar
+          {page === 'recurring' && (
+            <div className="page">
+              <p className="muted page__intro-text">Contas que se repetem todo mês. Cadastre uma vez e lance com um clique quando chegar o dia.</p>
+              <div className="card">
+                <RecurringManager month={month} items={recurring} categories={categories} onChange={refresh} />
+              </div>
             </div>
-            <div className="card">{installments && <Installments data={installments} onSelectMonth={changeMonth} />}</div>
-          </section>
-          <section>
-            <div className="section-label">
-              <span className="accent">07</span> / limites do mês
+          )}
+
+          {page === 'installments' && (
+            <div className="page">
+              <p className="muted page__intro-text">Quanto já está comprometido com compras parceladas nos próximos meses. Clique num mês para ir até ele.</p>
+              <div className="card">{installments ? <Installments data={installments} onSelectMonth={changeMonth} /> : <div className="skeleton skeleton--chart" />}</div>
+              <Section n="12" title="meses anteriores e próximos">
+                <div className="card">
+                  <MonthlyChart data={monthly} selected={month} onSelect={changeMonth} />
+                </div>
+              </Section>
             </div>
-            <div className="card">{summary && <Budgets month={month} categories={categories} totals={summary.byCategory} onChange={refresh} />}</div>
-          </section>
-        </div>
+          )}
 
-        <section ref={listRef} className="scroll-target">
-          <div className="section-label">
-            <span className="accent">08</span> / lançamentos
-          </div>
-          <div className="card">
-            <TransactionsTable
-              month={month}
-              page={page}
-              categories={categories}
-              filters={filters}
-              onFilters={setFilters}
-              onEdit={(t) => setModal({ kind: 'edit', transaction: t })}
-              onCreate={() => setModal({ kind: 'create' })}
-              onChange={refresh}
-            />
-          </div>
-        </section>
+          {page === 'cards' && <CardsPage month={month} version={version} onChange={refresh} onShowInvoice={(c) => showList({ type: 'expense', from: c.invoice.from, to: c.invoice.to, cardId: c.id })} />}
+          {page === 'goals' && <GoalsPage version={version} onChange={refresh} />}
+          {page === 'reports' && <ReportsPage month={month} monthly={monthly} summary={summary} onSelectMonth={changeMonth} onPickCategory={filterCategory} />}
+          {page === 'trash' && <TrashPage version={version} onChange={refresh} />}
+          {page === 'settings' && <SettingsPage categories={categories} theme={theme} onTheme={setTheme} authRequired={authRequired} onLogout={onLogout} onChange={refresh} />}
 
-        <footer className="footer">
-          <span>React · Node.js · MySQL</span>
-          <span>
-            feito por <a href="https://github.com/Hiann" target="_blank" rel="noreferrer">Hiann</a>
-          </span>
-        </footer>
-      </main>
+          <footer className="footer">
+            <span>React · Node.js · MySQL</span>
+            <span>
+              feito por <a href="https://github.com/Hiann" target="_blank" rel="noreferrer">Hiann</a>
+            </span>
+          </footer>
+        </main>
+      </div>
 
-      <Modal
-        open={modal?.kind === 'create' || modal?.kind === 'edit'}
-        title={modal?.kind === 'edit' ? 'Editar lançamento' : 'Novo lançamento'}
-        onClose={() => setModal(null)}
-      >
-        <TransactionForm
-          categories={categories}
-          initial={modal?.kind === 'edit' ? modal.transaction : undefined}
-          onSubmit={saveTransaction}
-          onCancel={() => setModal(null)}
-        />
-      </Modal>
-      <Modal open={modal?.kind === 'recurring'} title="Contas fixas" onClose={() => setModal(null)} wide>
-        <RecurringManager month={month} items={recurring} categories={categories} onChange={refresh} />
+      <Modal open={modal?.kind === 'create' || modal?.kind === 'edit'} title={modal?.kind === 'edit' ? 'Editar lançamento' : 'Novo lançamento'} onClose={() => setModal(null)}>
+        {(modal?.kind === 'create' || modal?.kind === 'edit') && (
+          <TransactionForm categories={categories} cards={cards} initial={modal.kind === 'edit' ? modal.transaction : undefined} onSubmit={saveTransaction} onCancel={() => setModal(null)} />
+        )}
       </Modal>
       <Modal open={modal?.kind === 'shortcuts'} title="Atalhos de teclado" onClose={() => setModal(null)}>
         <Shortcuts />
@@ -282,14 +350,55 @@ function Dashboard() {
       <Modal open={modal?.kind === 'categories'} title="Categorias" onClose={() => setModal(null)} wide>
         <CategoryManager categories={categories} onChange={refresh} />
       </Modal>
+      <Modal open={modal?.kind === 'import'} title="Importar extrato" onClose={() => setModal(null)} wide>
+        {modal?.kind === 'import' && (
+          <BankImport
+            categories={categories}
+            onDone={() => {
+              setModal(null);
+              refresh();
+            }}
+          />
+        )}
+      </Modal>
     </div>
+  );
+}
+
+function Gate() {
+  const [state, setState] = useState<'loading' | 'login' | 'ok'>('loading');
+  const [required, setRequired] = useState(false);
+  const check = () =>
+    api
+      .session()
+      .then((s) => {
+        setRequired(s.required);
+        setState(s.authenticated ? 'ok' : 'login');
+      })
+      .catch(() => setState('ok'));
+  useEffect(() => {
+    void check();
+    const onAuth = () => setState('login');
+    window.addEventListener('financas:auth', onAuth);
+    return () => window.removeEventListener('financas:auth', onAuth);
+  }, []);
+  if (state === 'loading') return null;
+  if (state === 'login') return <Login onDone={() => setState('ok')} />;
+  return (
+    <Dashboard
+      authRequired={required}
+      onLogout={async () => {
+        await api.logout();
+        setState('login');
+      }}
+    />
   );
 }
 
 export default function App() {
   return (
     <ToastProvider>
-      <Dashboard />
+      <Gate />
     </ToastProvider>
   );
 }

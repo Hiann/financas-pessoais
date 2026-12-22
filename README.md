@@ -24,6 +24,23 @@ Feito com **React**, **Node.js** e **MySQL**.
 - **Atalhos de teclado**: `N` novo lançamento, `/` busca, `←` `→` troca o mês, `M` calendário, `F` contas fixas, `C` categorias, `?` lista os atalhos.
 - Tema claro e escuro e layout adaptado para celular.
 
+
+## Novidades da versão 2
+
+- Menu lateral que recolhe (fica salvo), com páginas: Visão geral, Lançamentos, Contas fixas, Parcelas, Cartões, Metas, Relatórios, Lixeira e Ajustes.
+- Lançamento rápido: digite "cinema 60" ou "uber 23,50 ontem"; a categoria vem do histórico.
+- Cartões de crédito com fatura por mês (dia de fechamento e vencimento), limite e próximas faturas.
+- Forma de pagamento (Pix, débito, crédito, dinheiro, boleto) e foto ou PDF do comprovante.
+- Metas de economia com quanto guardar por mês até o prazo.
+- Resumo do mês em texto, "quanto posso gastar por dia" e comparação de dois meses.
+- Apagar manda para a lixeira (30 dias), com botão "Desfazer" no aviso.
+- Edição direto na linha (descrição e valor) e botão de duplicar.
+- Importação de extrato CSV (Nubank conta e cartão, Inter) arrastando o arquivo.
+- Clique nas semanas, nos dias do gráfico acumulado ou nas categorias para filtrar a lista.
+- Backup e restauração em JSON, dados de exemplo e "apagar tudo".
+- Modo privacidade (tecla P), tema automático, animações, carregamento com esqueleto, dicas nos cards.
+- Instalável como aplicativo (PWA) e login opcional com senha (`APP_PASSWORD` e `SESSION_SECRET` no `.env`).
+
 ## Regras que o sistema garante
 
 - O tipo do lançamento (receita ou despesa) vem sempre da categoria escolhida, então os dois nunca ficam diferentes.

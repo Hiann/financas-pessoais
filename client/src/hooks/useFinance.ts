@@ -56,5 +56,5 @@ export function useFinance(month: string, filters: Filters) {
     };
   }, [month, filters, version]);
 
-  return { categories, summary, monthly, daily, installments, recurring, page, loading, error, refresh };
+  return { categories, summary, monthly, daily, installments, recurring, page, loading, error, refresh, version };
 }

@@ -22,13 +22,21 @@ export interface Transaction {
   purchaseId: number | null;
   installmentNumber: number | null;
   installmentTotal: number | null;
+  paymentMethod: PaymentMethod | null;
+  cardId: number | null;
+  cardName: string | null;
+  recurringId: number | null;
+  receiptName: string | null;
 }
+export type PaymentMethod = 'pix' | 'debito' | 'credito' | 'dinheiro' | 'boleto';
 export interface TransactionInput {
   description: string;
   amount: number;
   categoryId: number;
   date: string;
   notes: string | null;
+  paymentMethod?: PaymentMethod | null;
+  cardId?: number | null;
 }
 export interface TransactionPage {
   items: Transaction[];
@@ -65,7 +73,9 @@ export interface Filters {
   type: EntryType | 'all';
   categoryId: number | null;
   search: string;
-  date: string | null;
+  from: string | null;
+  to: string | null;
+  cardId?: number | null;
   page: number;
 }
 export interface RecurringBill {
@@ -95,6 +105,7 @@ export interface PurchaseInput {
   date: string;
   firstCharge: 'same' | 'next';
   notes: string | null;
+  cardId?: number | null;
 }
 export interface DayTotal {
   date: string;
@@ -117,4 +128,63 @@ export interface InstallmentPurchase {
 export interface InstallmentsOverview {
   months: { month: string; total: number; count: number }[];
   purchases: InstallmentPurchase[];
+}
+
+export interface Card {
+  id: number;
+  name: string;
+  closingDay: number;
+  dueDay: number;
+  color: string;
+  creditLimit: number | null;
+  invoice: { from: string; to: string; closing: string; due: string; total: number; count: number; status: 'aberta' | 'fechada' };
+  upcoming: { month: string; total: number }[];
+}
+export interface CardInput {
+  name: string;
+  closingDay: number;
+  dueDay: number;
+  color: string;
+  creditLimit: number | null;
+}
+export interface Goal {
+  id: number;
+  name: string;
+  targetAmount: number;
+  deadline: string | null;
+  color: string;
+  saved: number;
+  remaining: number;
+  monthsLeft: number | null;
+  perMonth: number | null;
+  deposits: { id: number; goalId: number; amount: number; date: string }[];
+}
+export interface GoalInput {
+  name: string;
+  targetAmount: number;
+  deadline: string | null;
+  color: string;
+}
+export interface TrashItem {
+  id: number;
+  deletedAt: string;
+  description: string;
+  amount: number;
+  type: EntryType;
+  date: string;
+  categoryName: string;
+  categoryColor: string;
+}
+export interface Suggestion {
+  description: string;
+  categoryId: number;
+  uses: number;
+  lastAmount: number;
+}
+export interface BulkItem {
+  description: string;
+  amount: number;
+  categoryId: number;
+  date: string;
+  notes?: string | null;
 }

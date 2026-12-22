@@ -1,8 +1,9 @@
+import { useState, type ReactNode } from 'react';
 import { api } from '../api/client';
 import type { Category, Filters, Transaction, TransactionPage } from '../types';
-import { dateLabel, money } from '../utils/format';
-import { IconX } from './Icons';
-import { IconDownload, IconEdit, IconPlus, IconSearch, IconTrash } from './Icons';
+import { dateLabel, money, PAYMENT_LABELS, today } from '../utils/format';
+import { parseAmount } from './TransactionForm';
+import { IconClip, IconDownload, IconDuplicate, IconEdit, IconPlus, IconSearch, IconTrash, IconX } from './Icons';
 import { useToast } from './Toast';
 
 interface Props {
@@ -14,6 +15,8 @@ interface Props {
   onEdit: (t: Transaction) => void;
   onCreate: () => void;
   onChange: () => void;
+  /** Versão curta (só as linhas), usada na visão geral. */
+  compact?: boolean;
 }
 
 const TYPES = [
@@ -22,95 +25,185 @@ const TYPES = [
   { key: 'expense', label: 'Despesas' },
 ] as const;
 
-export function TransactionsTable({ month, page, categories, filters, onFilters, onEdit, onCreate, onChange }: Props) {
+export const EMPTY_FILTERS: Filters = { type: 'all', categoryId: null, search: '', from: null, to: null, page: 1 };
+
+function toInput(t: Transaction) {
+  return {
+    description: t.description,
+    amount: t.amount,
+    categoryId: t.categoryId,
+    date: t.date,
+    notes: t.notes,
+    paymentMethod: t.paymentMethod,
+    cardId: t.cardId,
+  };
+}
+
+/** Célula que vira campo de texto ao clicar. Enter salva, Esc cancela. */
+function InlineEdit({ value, display, onSave, className, numeric }: { value: string; display: ReactNode; onSave: (v: string) => Promise<void>; className?: string; numeric?: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(value);
+  const [busy, setBusy] = useState(false);
+  if (!editing) {
+    return (
+      <button className={`inline-edit ${className ?? ''}`} title="Clique para editar" onClick={() => { setText(value); setEditing(true); }}>
+        {display}
+      </button>
+    );
+  }
+  const save = async () => {
+    if (text.trim() === value) return setEditing(false);
+    setBusy(true);
+    try {
+      await onSave(text.trim());
+      setEditing(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <input
+      className={`inline-edit__input ${numeric ? 'num' : ''}`}
+      autoFocus
+      disabled={busy}
+      value={text}
+      inputMode={numeric ? 'decimal' : undefined}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') void save();
+        if (e.key === 'Escape') setEditing(false);
+      }}
+    />
+  );
+}
+
+export function TransactionsTable({ month, page, categories, filters, onFilters, onEdit, onCreate, onChange, compact = false }: Props) {
   const toast = useToast();
   const set = (patch: Partial<Filters>) => onFilters({ ...filters, page: 1, ...patch });
   const pages = page ? Math.max(1, Math.ceil(page.total / page.limit)) : 1;
   const visibleCategories = categories.filter((c) => filters.type === 'all' || c.type === filters.type);
-  const filtered = filters.date !== null || filters.type !== 'all' || filters.categoryId !== null || filters.search.trim() !== '';
+  const filtered = filters.from !== null || filters.type !== 'all' || filters.categoryId !== null || filters.search.trim() !== '';
 
   async function remove(t: Transaction) {
     try {
-      if (t.purchaseId && confirm(`"${t.description}" é parcelado em ${t.installmentTotal}x. Apagar a compra inteira, com todas as parcelas?`)) {
-        await api.deletePurchase(t.purchaseId);
-        toast('Compra parcelada apagada');
-        onChange();
-        return;
-      }
-      if (!confirm(t.purchaseId ? `Apagar só a parcela ${t.installmentNumber}/${t.installmentTotal}?` : `Apagar "${t.description}" de ${money(t.amount)}?`)) return;
-      await api.deleteTransaction(t.id);
-      toast('Lançamento apagado');
+      const { trashId } = await api.deleteTransaction(t.id);
       onChange();
+      toast(`"${t.description}" foi para a lixeira`, 'info', {
+        label: 'Desfazer',
+        run: async () => {
+          await api.restore(trashId);
+          toast('Lançamento restaurado');
+          onChange();
+        },
+      });
     } catch (err) {
       toast((err as Error).message, 'error');
     }
   }
 
+  async function duplicate(t: Transaction) {
+    const date = month === today().slice(0, 7) ? today() : t.date;
+    await api.createTransaction({ ...toInput(t), date });
+    toast(`"${t.description}" duplicado em ${dateLabel(date)}`);
+    onChange();
+  }
+
+  async function saveField(t: Transaction, field: 'description' | 'amount', text: string) {
+    const data = toInput(t);
+    if (field === 'amount') {
+      const v = parseAmount(text);
+      if (!Number.isFinite(v) || v <= 0) {
+        toast('Valor inválido', 'error');
+        throw new Error('valor');
+      }
+      data.amount = v;
+    } else {
+      if (text.length < 2) {
+        toast('Descrição muito curta', 'error');
+        throw new Error('desc');
+      }
+      data.description = text;
+    }
+    await api.updateTransaction(t.id, data);
+    onChange();
+  }
+
+  const rangeLabel = filters.from && (filters.from === filters.to ? `o dia ${dateLabel(filters.from)}` : `de ${dateLabel(filters.from)} a ${dateLabel(filters.to ?? filters.from)}`);
+
   return (
     <>
-      <div className="toolbar">
-        <div className="tabs" role="tablist">
-          {TYPES.map((t) => (
-            <button
-              key={t.key}
-              role="tab"
-              aria-selected={filters.type === t.key}
-              className={`tab ${filters.type === t.key ? 'tab--active' : ''}`}
-              onClick={() => set({ type: t.key, categoryId: null })}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div className="toolbar__right">
-          <select className="select" value={filters.categoryId ?? ''} onChange={(e) => set({ categoryId: e.target.value ? Number(e.target.value) : null })} aria-label="Categoria">
-            <option value="">Todas as categorias</option>
-            {visibleCategories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
+      {!compact && (
+        <div className="toolbar">
+          <div className="tabs" role="tablist">
+            {TYPES.map((t) => (
+              <button key={t.key} role="tab" aria-selected={filters.type === t.key} className={`tab ${filters.type === t.key ? 'tab--active' : ''}`} onClick={() => set({ type: t.key, categoryId: null })}>
+                {t.label}
+              </button>
             ))}
-          </select>
-          <label className="search">
-            <IconSearch />
-            <input id="busca" value={filters.search} onChange={(e) => set({ search: e.target.value })} placeholder="Buscar  (tecla /)" />
-          </label>
-          <a className="btn btn--ghost" href={api.exportUrl(month, filters)} download>
-            <IconDownload /> CSV
-          </a>
+          </div>
+          <div className="toolbar__right">
+            <select className="select" value={filters.categoryId ?? ''} onChange={(e) => set({ categoryId: e.target.value ? Number(e.target.value) : null })} aria-label="Categoria">
+              <option value="">Todas as categorias</option>
+              {visibleCategories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <label className="search">
+              <IconSearch />
+              <input id="busca" value={filters.search} onChange={(e) => set({ search: e.target.value })} placeholder="Buscar  (tecla /)" />
+            </label>
+            <a className="btn btn--ghost" href={api.exportUrl(month, filters)} download>
+              <IconDownload /> CSV
+            </a>
+          </div>
         </div>
-      </div>
+      )}
 
-      {filters.date && (
+      {rangeLabel && (
         <div className="day-filter">
           <span>
-            Mostrando só o dia <strong>{dateLabel(filters.date)}</strong>
+            Mostrando só {rangeLabel}
             {page && <> · {page.total} lançamento{page.total === 1 ? '' : 's'}</>}
           </span>
-          <button className="alert__btn" onClick={() => onFilters({ ...filters, date: null, page: 1 })}>
+          <button className="alert__btn" onClick={() => onFilters({ ...filters, from: null, to: null, page: 1 })}>
             <IconX /> ver o mês todo
           </button>
         </div>
       )}
 
+      {page === null && (
+        <div className="skeletons">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" />)}
+        </div>
+      )}
+
       {page && page.items.length > 0 && (
         <div className="table">
-          <div className="table__head">
-            <span>Data</span>
-            <span>Descrição</span>
-            <span>Categoria</span>
-            <span className="num">Valor</span>
-            <span />
-          </div>
+          {!compact && (
+            <div className="table__head">
+              <span>Data</span>
+              <span>Descrição</span>
+              <span>Categoria</span>
+              <span className="num">Valor</span>
+              <span />
+            </div>
+          )}
           {page.items.map((t) => (
             <div key={t.id} className={`table__row table__row--${t.type}`}>
               <span className="table__date">{dateLabel(t.date)}</span>
               <span className="table__desc">
-                <strong>
-                  {t.description}
+                <span className="table__desc-line">
+                  <InlineEdit value={t.description} display={<strong>{t.description}</strong>} onSave={(v) => saveField(t, 'description', v)} />
                   {t.installmentNumber && <span className="badge-parcel">{t.installmentNumber}/{t.installmentTotal}</span>}
-                </strong>
-                {t.notes && <span className="muted">{t.notes}</span>}
+                  {t.recurringId && <span className="badge-soft" title="Conta fixa">fixa</span>}
+                </span>
+                <span className="table__meta muted">
+                  {t.paymentMethod && <span>{t.cardName ?? PAYMENT_LABELS[t.paymentMethod]}</span>}
+                  {t.notes && <span>{t.notes}</span>}
+                </span>
               </span>
               <span>
                 <span className="chip" style={{ ['--chip' as string]: t.categoryColor }}>
@@ -118,14 +211,26 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
                 </span>
               </span>
               <span className={`num table__amount table__amount--${t.type}`}>
-                {t.type === 'expense' ? '− ' : '+ '}
-                {money(t.amount)}
+                <InlineEdit
+                  numeric
+                  value={t.amount.toFixed(2).replace('.', ',')}
+                  display={<>{t.type === 'expense' ? '− ' : '+ '}{money(t.amount)}</>}
+                  onSave={(v) => saveField(t, 'amount', v)}
+                />
               </span>
               <span className="table__actions">
-                <button className="icon-btn" onClick={() => onEdit(t)} aria-label="Editar">
+                {t.receiptName && (
+                  <a className="icon-btn" href={api.receiptUrl(t.id)} target="_blank" rel="noreferrer" title={`Comprovante: ${t.receiptName}`} aria-label="Ver comprovante">
+                    <IconClip />
+                  </a>
+                )}
+                <button className="icon-btn" onClick={() => duplicate(t)} aria-label="Duplicar" title="Duplicar">
+                  <IconDuplicate />
+                </button>
+                <button className="icon-btn" onClick={() => onEdit(t)} aria-label="Editar" title="Editar tudo">
                   <IconEdit />
                 </button>
-                <button className="icon-btn icon-btn--danger" onClick={() => remove(t)} aria-label="Apagar">
+                <button className="icon-btn icon-btn--danger" onClick={() => remove(t)} aria-label="Apagar" title="Apagar (dá para desfazer)">
                   <IconTrash />
                 </button>
               </span>
@@ -139,7 +244,7 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
           {filtered ? (
             <>
               <strong>Nada encontrado com esses filtros</strong>
-              <button className="btn btn--ghost" onClick={() => onFilters({ type: 'all', categoryId: null, search: '', date: null, page: 1 })}>
+              <button className="btn btn--ghost" onClick={() => onFilters(EMPTY_FILTERS)}>
                 Limpar filtros
               </button>
             </>
@@ -155,7 +260,7 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
         </div>
       )}
 
-      {page && page.total > page.limit && (
+      {!compact && page && page.total > page.limit && (
         <div className="pager">
           <span className="muted small">
             {page.total} lançamentos · página {page.page} de {pages}

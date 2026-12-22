@@ -7,6 +7,8 @@ interface Props {
   daily: DayTotal[];
   income: number;
   previousExpense: number;
+  /** Clique num dia: mostra os lançamentos dele. */
+  onPickDay?: (date: string) => void;
 }
 
 const W = 640;
@@ -14,7 +16,7 @@ const H = 220;
 const PAD = { top: 14, right: 12, bottom: 24, left: 56 };
 
 /** Gasto acumulado dia a dia, comparado com a receita do mês e com o total gasto no mês anterior. */
-export function CumulativeChart({ month, daily, income, previousExpense }: Props) {
+export function CumulativeChart({ month, daily, income, previousExpense, onPickDay }: Props) {
   const [hover, setHover] = useState<number | null>(null);
   const [y, m] = month.split('-').map(Number);
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -49,6 +51,8 @@ export function CumulativeChart({ month, daily, income, previousExpense }: Props
         role="img"
         aria-label="Gasto acumulado no mês"
         onMouseLeave={() => setHover(null)}
+        onClick={() => hover !== null && onPickDay?.(`${month}-${String(hover + 1).padStart(2, '0')}`)}
+        style={{ cursor: onPickDay ? 'pointer' : undefined }}
         onMouseMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           const px = ((e.clientX - box.left) / box.width) * W;
@@ -101,7 +105,7 @@ export function CumulativeChart({ month, daily, income, previousExpense }: Props
       <figcaption className="chart__legend">
         {hv !== null && hover !== null ? (
           <span>
-            Até o dia {hover + 1}: <strong>{money(hv)}</strong> gastos
+            Até o dia {hover + 1}: <strong>{money(hv)}</strong> gastos · clique para ver o dia
           </span>
         ) : lastDay === 0 ? (
           <span>Este mês ainda não começou.</span>

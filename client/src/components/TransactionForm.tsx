@@ -1,8 +1,27 @@
-import { useState, type FormEvent } from 'react';
-import type { Category, EntryType, PurchaseInput, Transaction, TransactionInput } from '../types';
-import { dateLabel, money, monthLabel, today } from '../utils/format';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { api } from '../api/client';
+import type { Card, Category, EntryType, PaymentMethod, PurchaseInput, Transaction, TransactionInput } from '../types';
+import { dateLabel, money, monthLabel, PAYMENT_LABELS, today } from '../utils/format';
 
-export type FormResult = { kind: 'single'; data: TransactionInput } | { kind: 'purchase'; data: PurchaseInput };
+export type FormResult = ({ kind: 'single'; data: TransactionInput } | { kind: 'purchase'; data: PurchaseInput }) & {
+  receipt?: File | null;
+  removeReceipt?: boolean;
+};
+
+interface Props {
+  categories: Category[];
+  cards: Card[];
+  initial?: Transaction;
+  onSubmit: (result: FormResult) => Promise<void>;
+  onCancel: () => void;
+}
+
+/** Converte "1.234,56" ou "1234.56" em número. */
+export function parseAmount(text: string): number {
+  const clean = text.trim().replace(/\s|R\$/g, '');
+  const normalized = clean.includes(',') ? clean.replace(/\./g, '').replace(',', '.') : clean;
+  return Number(normalized);
+}
 
 /** Mesma conta do servidor: centavos inteiros, a sobra vai na primeira parcela. */
 function split(total: number, count: number) {
@@ -18,32 +37,24 @@ function shift(date: string, months: number) {
   return t.toISOString().slice(0, 10);
 }
 
-interface Props {
-  categories: Category[];
-  initial?: Transaction;
-  onSubmit: (result: FormResult) => Promise<void>;
-  onCancel: () => void;
-}
-
-/** Converte "1.234,56" ou "1234.56" em número. */
-export function parseAmount(text: string): number {
-  const clean = text.trim().replace(/\s|R\$/g, '');
-  const normalized = clean.includes(',') ? clean.replace(/\./g, '').replace(',', '.') : clean;
-  return Number(normalized);
-}
-
-export function TransactionForm({ categories, initial, onSubmit, onCancel }: Props) {
+export function TransactionForm({ categories, cards, initial, onSubmit, onCancel }: Props) {
   const [type, setType] = useState<EntryType>(initial?.type ?? 'expense');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [amount, setAmount] = useState(initial ? initial.amount.toFixed(2).replace('.', ',') : '');
   const [categoryId, setCategoryId] = useState<number | ''>(initial?.categoryId ?? '');
   const [date, setDate] = useState(initial?.date ?? today());
   const [notes, setNotes] = useState(initial?.notes ?? '');
+  const [method, setMethod] = useState<PaymentMethod | ''>(initial?.paymentMethod ?? '');
+  const [cardId, setCardId] = useState<number | ''>(initial?.cardId ?? '');
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [removeReceipt, setRemoveReceipt] = useState(false);
   const [split_, setSplit] = useState(false);
   const [count, setCount] = useState(3);
   const [firstCharge, setFirstCharge] = useState<'same' | 'next'>('same');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [hint, setHint] = useState<string | null>(null);
+  const touchedCategory = useRef(Boolean(initial));
 
   const options = categories.filter((c) => c.type === type);
   const parceled = !initial && type === 'expense' && split_;
@@ -53,6 +64,20 @@ export function TransactionForm({ categories, initial, onSubmit, onCancel }: Pro
       ? split(value, count).map((v, i) => ({ value: v, date: shift(date, i + (firstCharge === 'next' ? 1 : 0)) }))
       : [];
 
+  // Sugere a categoria pelo histórico enquanto a descrição é digitada.
+  useEffect(() => {
+    if (initial || touchedCategory.current || description.trim().length < 3) return;
+    const timer = setTimeout(async () => {
+      const [s] = await api.suggest(description).catch(() => []);
+      const cat = s && categories.find((c) => c.id === s.categoryId);
+      if (!cat || touchedCategory.current) return;
+      setType(cat.type);
+      setCategoryId(cat.id);
+      setHint(`Categoria sugerida pelo histórico: ${cat.name}`);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [description, categories, initial]);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!Number.isFinite(value) || value <= 0) return setError('Informe um valor maior que zero');
@@ -61,8 +86,14 @@ export function TransactionForm({ categories, initial, onSubmit, onCancel }: Pro
     setError(null);
     try {
       const base = { description: description.trim(), categoryId, date, notes: notes.trim() || null };
-      if (parceled) await onSubmit({ kind: 'purchase', data: { ...base, totalAmount: value, installments: count, firstCharge } });
-      else await onSubmit({ kind: 'single', data: { ...base, amount: value } });
+      const extra = { receipt, removeReceipt };
+      if (parceled) await onSubmit({ kind: 'purchase', data: { ...base, totalAmount: value, installments: count, firstCharge, cardId: cardId || null }, ...extra });
+      else
+        await onSubmit({
+          kind: 'single',
+          data: { ...base, amount: value, paymentMethod: type === 'expense' ? method || null : null, cardId: type === 'expense' && method === 'credito' ? cardId || null : null },
+          ...extra,
+        });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -83,6 +114,7 @@ export function TransactionForm({ categories, initial, onSubmit, onCancel }: Pro
             onClick={() => {
               setType(t);
               setCategoryId('');
+              touchedCategory.current = true;
             }}
           >
             {t === 'expense' ? 'Despesa' : 'Receita'}
@@ -103,6 +135,56 @@ export function TransactionForm({ categories, initial, onSubmit, onCancel }: Pro
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         </label>
       </div>
+      <label className="field">
+        <span>Categoria</span>
+        <select
+          value={categoryId}
+          onChange={(e) => {
+            touchedCategory.current = true;
+            setHint(null);
+            setCategoryId(e.target.value ? Number(e.target.value) : '');
+          }}
+          required
+        >
+          <option value="">Escolha</option>
+          {options.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        {hint && <small className="field__hint">{hint}</small>}
+      </label>
+
+      {type === 'expense' && !parceled && (
+        <div className="form__row">
+          <label className="field">
+            <span>Forma de pagamento</span>
+            <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod | '')}>
+              <option value="">Não informar</option>
+              {Object.entries(PAYMENT_LABELS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {method === 'credito' && (
+            <label className="field">
+              <span>Cartão</span>
+              <select value={cardId} onChange={(e) => setCardId(e.target.value ? Number(e.target.value) : '')}>
+                <option value="">{cards.length ? 'Escolha o cartão' : 'Cadastre em Cartões'}</option>
+                {cards.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+
       {initial?.installmentNumber && (
         <p className="form__note">
           Parcela {initial.installmentNumber} de {initial.installmentTotal}. A alteração vale só para esta parcela.
@@ -135,12 +217,29 @@ export function TransactionForm({ categories, initial, onSubmit, onCancel }: Pro
                   </select>
                 </label>
               </div>
+              {cards.length > 0 && (
+                <label className="field">
+                  <span>Cartão</span>
+                  <select value={cardId} onChange={(e) => setCardId(e.target.value ? Number(e.target.value) : '')}>
+                    <option value="">Sem cartão</option>
+                    {cards.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {preview.length > 0 && (
                 <ol className="installments-preview">
                   {preview.map((p, i) => (
                     <li key={i}>
-                      <span className="muted">{i + 1}/{count}</span>
-                      <span>{monthLabel(p.date.slice(0, 7))} · {dateLabel(p.date)}</span>
+                      <span className="muted">
+                        {i + 1}/{count}
+                      </span>
+                      <span>
+                        {monthLabel(p.date.slice(0, 7))} · {dateLabel(p.date)}
+                      </span>
                       <strong>{money(p.value)}</strong>
                     </li>
                   ))}
@@ -150,21 +249,33 @@ export function TransactionForm({ categories, initial, onSubmit, onCancel }: Pro
           )}
         </div>
       )}
-      <label className="field">
-        <span>Categoria</span>
-        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : '')} required>
-          <option value="">Escolha</option>
-          {options.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </label>
+
       <label className="field">
         <span>Observação (opcional)</span>
         <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
       </label>
+
+      {!parceled && (
+        <div className="field">
+          <span>Comprovante (opcional)</span>
+          {initial?.receiptName && !removeReceipt && !receipt ? (
+            <div className="receipt-row">
+              <a href={api.receiptUrl(initial.id)} target="_blank" rel="noreferrer">
+                {initial.receiptName}
+              </a>
+              <button type="button" className="alert__btn" onClick={() => setRemoveReceipt(true)}>
+                remover
+              </button>
+            </div>
+          ) : (
+            <label className="file-pick">
+              <input type="file" accept="image/*,application/pdf" onChange={(e) => setReceipt(e.target.files?.[0] ?? null)} />
+              <span>{receipt ? receipt.name : 'Escolher foto ou PDF (até 5 MB)'}</span>
+            </label>
+          )}
+        </div>
+      )}
+
       {error && <p className="form__error">{error}</p>}
       <div className="form__actions">
         <button type="button" className="btn btn--ghost" onClick={onCancel}>
@@ -176,4 +287,14 @@ export function TransactionForm({ categories, initial, onSubmit, onCancel }: Pro
       </div>
     </form>
   );
+}
+
+/** Lê o arquivo como base64 para enviar à API. */
+export function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(new Error('Não foi possível ler o arquivo'));
+    reader.readAsDataURL(file);
+  });
 }

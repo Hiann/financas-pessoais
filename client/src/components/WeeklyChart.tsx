@@ -6,10 +6,12 @@ import { weeksOfMonth } from '../utils/weeks';
 interface Props {
   month: string;
   daily: DayTotal[];
+  /** Clique numa semana: mostra os lançamentos dela. */
+  onPick?: (from: string, to: string) => void;
 }
 
 /** Quanto foi gasto em cada semana do mês, com a média por semana. */
-export function WeeklyChart({ month, daily }: Props) {
+export function WeeklyChart({ month, daily, onPick }: Props) {
   const weeks = weeksOfMonth(month, daily);
   const [hover, setHover] = useState<number | null>(null);
   const now = today();
@@ -26,8 +28,11 @@ export function WeeklyChart({ month, daily }: Props) {
           const isNow = w.start <= now && now <= w.end;
           const future = w.start > now;
           return (
-            <div
+            <button
+              type="button"
               key={w.start}
+              title="Ver os lançamentos desta semana"
+              onClick={() => onPick?.(w.start, w.end)}
               className={`weekly__col ${isNow ? 'is-now' : ''} ${future ? 'is-future' : ''}`}
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
@@ -42,7 +47,7 @@ export function WeeklyChart({ month, daily }: Props) {
                   {dateLabel(w.start)}–{dateLabel(w.end)}
                 </small>
               </span>
-            </div>
+            </button>
           );
         })}
       </div>
