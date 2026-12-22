@@ -65,7 +65,26 @@ export interface Filters {
   type: EntryType | 'all';
   categoryId: number | null;
   search: string;
+  date: string | null;
   page: number;
+}
+export interface RecurringBill {
+  id: number;
+  description: string;
+  amount: number;
+  categoryId: number;
+  dayOfMonth: number;
+  categoryName: string;
+  categoryColor: string;
+  type: EntryType;
+  transactionId: number | null;
+  launched: boolean;
+}
+export interface RecurringInput {
+  description: string;
+  amount: number;
+  categoryId: number;
+  dayOfMonth: number;
 }
 
 export interface PurchaseInput {

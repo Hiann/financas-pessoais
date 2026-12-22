@@ -1,6 +1,7 @@
 import { api } from '../api/client';
 import type { Category, Filters, Transaction, TransactionPage } from '../types';
 import { dateLabel, money } from '../utils/format';
+import { IconX } from './Icons';
 import { IconDownload, IconEdit, IconPlus, IconSearch, IconTrash } from './Icons';
 import { useToast } from './Toast';
 
@@ -26,7 +27,7 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
   const set = (patch: Partial<Filters>) => onFilters({ ...filters, page: 1, ...patch });
   const pages = page ? Math.max(1, Math.ceil(page.total / page.limit)) : 1;
   const visibleCategories = categories.filter((c) => filters.type === 'all' || c.type === filters.type);
-  const filtered = filters.type !== 'all' || filters.categoryId !== null || filters.search.trim() !== '';
+  const filtered = filters.date !== null || filters.type !== 'all' || filters.categoryId !== null || filters.search.trim() !== '';
 
   async function remove(t: Transaction) {
     try {
@@ -72,13 +73,25 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
           </select>
           <label className="search">
             <IconSearch />
-            <input value={filters.search} onChange={(e) => set({ search: e.target.value })} placeholder="Buscar na descrição" />
+            <input id="busca" value={filters.search} onChange={(e) => set({ search: e.target.value })} placeholder="Buscar  (tecla /)" />
           </label>
           <a className="btn btn--ghost" href={api.exportUrl(month, filters)} download>
             <IconDownload /> CSV
           </a>
         </div>
       </div>
+
+      {filters.date && (
+        <div className="day-filter">
+          <span>
+            Mostrando só o dia <strong>{dateLabel(filters.date)}</strong>
+            {page && <> · {page.total} lançamento{page.total === 1 ? '' : 's'}</>}
+          </span>
+          <button className="alert__btn" onClick={() => onFilters({ ...filters, date: null, page: 1 })}>
+            <IconX /> ver o mês todo
+          </button>
+        </div>
+      )}
 
       {page && page.items.length > 0 && (
         <div className="table">
@@ -126,7 +139,7 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
           {filtered ? (
             <>
               <strong>Nada encontrado com esses filtros</strong>
-              <button className="btn btn--ghost" onClick={() => onFilters({ type: 'all', categoryId: null, search: '', page: 1 })}>
+              <button className="btn btn--ghost" onClick={() => onFilters({ type: 'all', categoryId: null, search: '', date: null, page: 1 })}>
                 Limpar filtros
               </button>
             </>

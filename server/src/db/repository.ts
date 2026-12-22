@@ -46,8 +46,16 @@ export function shiftDate(date: string, months: number): string {
   return target.toISOString().slice(0, 10);
 }
 
+export interface RecurringInput {
+  description: string;
+  amount: number;
+  categoryId: number;
+  dayOfMonth: number;
+}
+
 export interface TransactionFilter {
   month?: string;
+  date?: string;
   type?: EntryType;
   categoryId?: number;
   search?: string;
@@ -175,6 +183,10 @@ export function createRepository(pool: Pool) {
       if (filter.month) {
         where.push('t.date >= ? AND t.date < ?');
         params.push(...monthRange(filter.month));
+      }
+      if (filter.date) {
+        where.push('t.date = ?');
+        params.push(filter.date);
       }
       if (filter.type) {
         where.push('t.type = ?');
@@ -324,6 +336,62 @@ export function createRepository(pool: Pool) {
           lastDate: p.lastDate as string,
         })),
       };
+    },
+
+    /** Contas fixas, dizendo para cada uma se já foi lançada no mês informado. */
+    async listRecurring(month: string) {
+      const [start, end] = monthRange(month);
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT r.id, r.description, r.amount, r.category_id AS categoryId, r.day_of_month AS dayOfMonth,
+                c.name AS categoryName, c.color AS categoryColor, c.type,
+                (SELECT t.id FROM transactions t WHERE t.recurring_id = r.id AND t.date >= ? AND t.date < ? LIMIT 1) AS transactionId
+         FROM recurring_bills r JOIN categories c ON c.id = r.category_id
+         ORDER BY r.day_of_month, r.description`,
+        [start, end],
+      );
+      return (rows as RowDataPacket[]).map((r) => ({ ...r, launched: r.transactionId !== null })) as {
+        id: number; description: string; amount: number; categoryId: number; dayOfMonth: number;
+        categoryName: string; categoryColor: string; type: EntryType; transactionId: number | null; launched: boolean;
+      }[];
+    },
+
+    async createRecurring(input: RecurringInput) {
+      await typeOfCategory(input.categoryId);
+      const [r] = await pool.query<ResultSetHeader>(
+        'INSERT INTO recurring_bills (description, amount, category_id, day_of_month) VALUES (?, ?, ?, ?)',
+        [input.description, input.amount, input.categoryId, input.dayOfMonth],
+      );
+      return { id: r.insertId, ...input };
+    },
+
+    async updateRecurring(id: number, input: RecurringInput) {
+      await typeOfCategory(input.categoryId);
+      const [r] = await pool.query<ResultSetHeader>(
+        'UPDATE recurring_bills SET description = ?, amount = ?, category_id = ?, day_of_month = ? WHERE id = ?',
+        [input.description, input.amount, input.categoryId, input.dayOfMonth, id],
+      );
+      return r.affectedRows > 0;
+    },
+
+    /** Apaga a conta fixa; os lançamentos já feitos continuam. */
+    async deleteRecurring(id: number) {
+      const [r] = await pool.query<ResultSetHeader>('DELETE FROM recurring_bills WHERE id = ?', [id]);
+      return r.affectedRows > 0;
+    },
+
+    /** Lança no mês as contas fixas que ainda não foram lançadas (todas ou só as indicadas). */
+    async launchRecurring(month: string, ids?: number[]) {
+      const pending = (await this.listRecurring(month)).filter((r) => !r.launched && (!ids || ids.includes(r.id)));
+      const [y, m] = month.split('-').map(Number);
+      const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      for (const r of pending) {
+        const date = `${month}-${String(Math.min(r.dayOfMonth, last)).padStart(2, '0')}`;
+        await pool.query(
+          'INSERT INTO transactions (description, amount, type, category_id, date, recurring_id) VALUES (?, ?, ?, ?, ?, ?)',
+          [r.description, r.amount, r.type, r.categoryId, date, r.id],
+        );
+      }
+      return { launched: pending.length };
     },
 
     async deleteTransaction(id: number): Promise<boolean> {

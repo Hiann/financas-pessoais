@@ -22,6 +22,7 @@ after(() => pool.end());
 beforeEach(async () => {
   await pool.query('DELETE FROM transactions');
   await pool.query('DELETE FROM purchases');
+  await pool.query('DELETE FROM recurring_bills');
   await pool.query('DELETE FROM budgets');
   await pool.query("DELETE FROM categories WHERE name LIKE 'Teste%'");
 });
@@ -153,5 +154,21 @@ describe('compras parceladas', () => {
     assert.equal(daily[0].expense, 33.34);
     assert.ok(await repo.deletePurchase(overview.purchases[0].id));
     assert.equal((await repo.listTransactions({ categoryId: cat.id })).total, 0);
+  });
+});
+
+describe('contas fixas', () => {
+  it('lança só as pendentes e não duplica', async () => {
+    const r = await repo.createRecurring({ description: 'Aluguel', amount: 1000, categoryId: lazer, dayOfMonth: 31 });
+    let list = await repo.listRecurring('2026-02');
+    assert.equal(list.find((x) => x.id === r.id)!.launched, false);
+    assert.equal((await repo.launchRecurring('2026-02')).launched, 1);
+    assert.equal((await repo.launchRecurring('2026-02')).launched, 0);
+    list = await repo.listRecurring('2026-02');
+    assert.equal(list[0].launched, true);
+    const day = await repo.listTransactions({ date: '2026-02-28' });
+    assert.equal(day.total, 1);
+    assert.ok(await repo.deleteRecurring(r.id));
+    assert.equal((await repo.listTransactions({ month: '2026-02' })).total, 1);
   });
 });

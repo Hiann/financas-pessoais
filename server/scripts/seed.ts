@@ -13,6 +13,7 @@ const repo = createRepository(pool);
 
 await pool.query('DELETE FROM transactions');
 await pool.query('DELETE FROM purchases');
+await pool.query('DELETE FROM recurring_bills');
 await pool.query('DELETE FROM budgets');
 
 const categories = await repo.listCategories();
@@ -69,6 +70,20 @@ for (let i = 11; i >= 0; i--) {
     await repo.createTransaction({ description: item.description, amount: item.amount, categoryId: id(item.category), date: day(month, item.d) });
     total++;
   }
+}
+
+// Contas fixas: as mesmas do exemplo acima, ligadas aos lançamentos já feitos.
+for (const [description, amount, category, dayOfMonth] of [
+  ['Salário', 4200, 'Salário', 5],
+  ['Aluguel', 1350, 'Moradia', 8],
+  ['Internet', 99.9, 'Contas e serviços', 15],
+  ['Plano de celular', 54.9, 'Contas e serviços', 18],
+  ['Academia', 119.9, 'Saúde', 7],
+  ['Curso online', 89.9, 'Educação', 11],
+  ['Streaming', 39.9, 'Lazer', 25],
+] as const) {
+  const r = await repo.createRecurring({ description, amount, categoryId: id(category), dayOfMonth });
+  await pool.query('UPDATE transactions SET recurring_id = ? WHERE description = ? AND category_id = ?', [r.id, description, id(category)]);
 }
 
 // Compras parceladas: uma antiga ainda correndo, uma do mês passado e uma de agora que só começa a cobrar no mês que vem.

@@ -7,8 +7,10 @@ Feito com **React**, **Node.js** e **MySQL**.
 ## O que dá para fazer
 
 - **Lançar receitas e despesas** com descrição, valor, data, categoria e observação. O valor aceita o formato brasileiro (`1.234,56`).
+- **Alertas no topo**, em frases curtas: limite estourado ou perto de estourar, mês no vermelho, contas fixas que faltam lançar e parcelas do mês. Cada alerta tem um botão que leva direto ao que importa.
+- **Contas fixas.** Cadastre uma vez o que se repete todo mês (aluguel, internet, salário) com o dia de cobrança. O painel mostra quais já foram lançadas no mês e lança as pendentes com um clique, sem duplicar.
 - **Compras parceladas.** Ao lançar uma despesa, marque "Compra parcelada", escolha de 2x a 24x e se a primeira parcela cai no mês da compra ou só no mês seguinte (por exemplo, quando a fatura do cartão já fechou). O formulário mostra cada parcela com mês e valor antes de salvar. As parcelas aparecem nos meses certos, com a marcação `2/3` na lista.
-- **Calendário no seletor de mês.** Clicar no mês abre um calendário com troca de ano, os 12 meses com o total gasto em cada um e, ao lado, os dias do mês escolhido coloridos conforme o gasto do dia. Enquanto ele ou outro pop-up está aberto, a página de fundo não rola.
+- **Calendário no seletor de mês.** Clicar no mês abre um calendário com troca de ano, os 12 meses com o total gasto em cada um e, ao lado, os dias do mês escolhido coloridos conforme o gasto do dia. Clicar num dia mostra só os lançamentos daquele dia. Enquanto ele ou outro pop-up está aberto, a página de fundo não rola.
 - **Navegar entre os meses** e ver o resumo de cada um: receitas, despesas, saldo e quanto da receita sobrou, comparando com o mês anterior.
 - **Gastos por semana**: quanto saiu em cada semana do mês, com a média e a semana mais cara.
 - **Gasto acumulado no mês**: a curva do que já foi gasto dia a dia, comparada com a receita do mês e com o total do mês anterior, e a projeção de como o mês fecha se o ritmo continuar.
@@ -19,6 +21,7 @@ Feito com **React**, **Node.js** e **MySQL**.
 - **Filtros na lista**: tipo, categoria e busca por texto, com paginação.
 - **Exportar para CSV**, já no formato que o Excel em português abre direto (ponto e vírgula, vírgula decimal e acentos).
 - **Gerenciar categorias**: criar, renomear, trocar a cor e apagar.
+- **Atalhos de teclado**: `N` novo lançamento, `/` busca, `←` `→` troca o mês, `M` calendário, `F` contas fixas, `C` categorias, `?` lista os atalhos.
 - Tema claro e escuro e layout adaptado para celular.
 
 ## Regras que o sistema garante
@@ -67,6 +70,7 @@ financas-pessoais/
 - `categories`: nome, tipo (receita ou despesa) e cor. O nome é único dentro do mesmo tipo.
 - `transactions`: descrição, valor, tipo, categoria, data e observação. Tem índice por data e por categoria e data, que são os filtros mais usados.
 - `purchases`: compra parcelada (descrição, valor total, número de parcelas, data). Cada parcela é um registro em `transactions` ligado à compra, então os resumos e gráficos contam as parcelas no mês em que são cobradas. Apagar a compra apaga as parcelas junto.
+- `recurring_bills`: contas fixas, com valor, categoria e dia do mês. O lançamento gerado guarda o `recurring_id`, e é assim que o painel sabe se a conta daquele mês já foi lançada.
 - `budgets`: limite de uma categoria em um mês (`AAAA-MM`). Cada categoria tem no máximo um limite por mês.
 - `schema_migrations`: controla quais migrações já rodaram.
 
@@ -126,7 +130,7 @@ npm start       # a API passa a entregar o painel também
 | POST | `/api/categories` | Cria categoria |
 | PUT | `/api/categories/:id` | Edita categoria |
 | DELETE | `/api/categories/:id` | Apaga categoria (recusa se tiver lançamentos) |
-| GET | `/api/transactions` | Lista com filtros: `month`, `type`, `categoryId`, `q`, `page` e `limit` |
+| GET | `/api/transactions` | Lista com filtros: `month`, `date`, `type`, `categoryId`, `q`, `page` e `limit` |
 | GET | `/api/transactions/export.csv` | Exporta os mesmos filtros em CSV |
 | POST | `/api/transactions` | Cria lançamento |
 | POST | `/api/transactions/installments` | Cria compra parcelada (uma parcela por mês) |
@@ -134,6 +138,9 @@ npm start       # a API passa a entregar o painel também
 | PUT | `/api/transactions/:id` | Edita lançamento |
 | DELETE | `/api/transactions/:id` | Apaga lançamento |
 | GET | `/api/summary?month=AAAA-MM` | Resumo do mês, totais por categoria e limites |
+| GET | `/api/recurring?month=AAAA-MM` | Contas fixas e se já foram lançadas no mês |
+| POST | `/api/recurring` | Cria conta fixa (`PUT` e `DELETE` em `/api/recurring/:id`) |
+| POST | `/api/recurring/launch` | Lança as contas fixas pendentes do mês |
 | GET | `/api/summary/daily?month=AAAA-MM` | Receitas e despesas de cada dia do mês |
 | GET | `/api/installments?month=AAAA-MM` | Parcelas dos próximos 6 meses e compras em andamento |
 | GET | `/api/summary/monthly?end=AAAA-MM&months=12` | Receitas e despesas de cada mês |

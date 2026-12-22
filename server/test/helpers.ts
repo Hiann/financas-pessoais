@@ -7,6 +7,7 @@ export async function testPool(): Promise<Pool> {
   await migrate(pool, () => {});
   await pool.query('DELETE FROM transactions');
   await pool.query('DELETE FROM purchases');
+  await pool.query('DELETE FROM recurring_bills');
   await pool.query('DELETE FROM budgets');
   await pool.query("DELETE FROM categories WHERE name LIKE 'Teste%'");
   return pool;

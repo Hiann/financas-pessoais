@@ -8,6 +8,7 @@ import { AppError, type Repository } from './db/repository.ts';
 import { categoriesRouter } from './routes/categories.ts';
 import { transactionsRouter } from './routes/transactions.ts';
 import { summaryRouter } from './routes/summary.ts';
+import { recurringRouter } from './routes/recurring.ts';
 
 export function createApp(pool: Pool, repo: Repository) {
   const app = express();
@@ -25,6 +26,7 @@ export function createApp(pool: Pool, repo: Repository) {
   });
   app.use('/api/categories', categoriesRouter(repo));
   app.use('/api/transactions', transactionsRouter(repo));
+  app.use('/api/recurring', recurringRouter(repo));
   app.use('/api', summaryRouter(repo));
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Rota não encontrada' });

@@ -9,13 +9,15 @@ import { IconCalendar, IconLeft, IconRight, IconX } from './Icons';
 interface Props {
   month: string;
   onChange: (month: string) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onPickDay: (date: string) => void;
 }
 
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
-export function MonthPicker({ month, onChange }: Props) {
-  const [open, setOpen] = useState(false);
+export function MonthPicker({ month, onChange, open, onOpenChange: setOpen, onPickDay }: Props) {
   const isCurrent = month === currentMonth();
   useScrollLock(open);
 
@@ -45,6 +47,10 @@ export function MonthPicker({ month, onChange }: Props) {
             onChange(m);
             setOpen(false);
           }}
+          onPickDay={(d) => {
+            setOpen(false);
+            onPickDay(d);
+          }}
         />,
           document.body,
         )}
@@ -56,13 +62,14 @@ interface DialogProps {
   month: string;
   onClose: () => void;
   onPick: (month: string) => void;
+  onPickDay: (date: string) => void;
 }
 
 /**
  * Calendário em tela cheia: à esquerda o ano e os 12 meses (com o total gasto em cada um),
  * à direita os dias do mês destacado. Clicar num mês só mostra os dias; "Abrir" leva o painel para ele.
  */
-function CalendarDialog({ month, onClose, onPick }: DialogProps) {
+function CalendarDialog({ month, onClose, onPick, onPickDay }: DialogProps) {
   const [draft, setDraft] = useState(month);
   const [year, setYear] = useState(Number(month.slice(0, 4)));
   const [yearTotals, setYearTotals] = useState<MonthTotals[]>([]);
@@ -155,7 +162,7 @@ function CalendarDialog({ month, onClose, onPick }: DialogProps) {
                 );
               })}
             </div>
-            <p className="cal__hint">Valores = despesas do mês. Clique para ver os dias; dois cliques para abrir.</p>
+            <p className="cal__hint">Valores = despesas do mês. Clique num mês para ver os dias; dois cliques para abrir. Clique num dia para ver os lançamentos dele.</p>
           </section>
 
           <section className="cal__days-panel">
@@ -188,15 +195,16 @@ function CalendarDialog({ month, onClose, onPick }: DialogProps) {
                 const iso = `${draft}-${String(day).padStart(2, '0')}`;
                 const level = info?.expense ? Math.max(1, Math.ceil((info.expense / maxExpense) * 4)) : 0;
                 return (
-                  <span
+                  <button
                     key={day}
+                    onClick={() => onPickDay(iso)}
                     className={`cal__day level-${level} ${iso === now ? 'is-today' : ''} ${iso > now ? 'is-future' : ''}`}
-                    title={info ? `${money(info.expense)} de despesa${info.income ? ` · ${money(info.income)} de receita` : ''}` : 'Sem lançamentos'}
+                    title={`${info ? `${money(info.expense)} de despesa${info.income ? ` · ${money(info.income)} de receita` : ''}` : 'Sem lançamentos'} · clique para ver os lançamentos do dia`}
                   >
                     <b>{day}</b>
                     {info?.expense ? <small>{moneyShort(info.expense).replace('R$ ', '')}</small> : null}
                     {info?.income ? <i className="cal__income" title="Teve receita" /> : null}
-                  </span>
+                  </button>
                 );
               })}
             </div>

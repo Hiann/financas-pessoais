@@ -44,8 +44,17 @@ export const purchaseSchema = z.object({
   notes: z.string().trim().max(500).nullish().transform((s) => s || null),
 });
 
+export const recurringSchema = z.object({
+  description: z.string().trim().min(2, 'Descrição muito curta').max(160, 'Descrição muito longa'),
+  amount: z.coerce.number({ message: 'Valor inválido' }).positive('O valor precisa ser maior que zero').max(9_999_999_999.99)
+    .transform((n) => Math.round(n * 100) / 100),
+  categoryId: z.coerce.number().int().positive('Escolha uma categoria'),
+  dayOfMonth: z.coerce.number().int().min(1, 'Dia entre 1 e 31').max(31, 'Dia entre 1 e 31'),
+});
+
 export const transactionFilterSchema = z.object({
   month: monthSchema.optional(),
+  date: dateSchema.optional(),
   type: z.enum(['income', 'expense']).optional(),
   categoryId: z.coerce.number().int().positive().optional(),
   q: z.string().trim().max(100).optional(),
