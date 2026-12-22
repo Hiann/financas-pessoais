@@ -8,7 +8,7 @@ Feito com **React**, **Node.js** e **MySQL**.
 
 - **Lançar receitas e despesas** com descrição, valor, data, categoria e observação. O valor aceita o formato brasileiro (`1.234,56`).
 - **Compras parceladas.** Ao lançar uma despesa, marque "Compra parcelada", escolha de 2x a 24x e se a primeira parcela cai no mês da compra ou só no mês seguinte (por exemplo, quando a fatura do cartão já fechou). O formulário mostra cada parcela com mês e valor antes de salvar. As parcelas aparecem nos meses certos, com a marcação `2/3` na lista.
-- **Calendário no seletor de mês.** Clicar no mês abre um calendário com troca de ano, os 12 meses para escolher e os dias do mês coloridos conforme o quanto foi gasto em cada um.
+- **Calendário no seletor de mês.** Clicar no mês abre um calendário com troca de ano, os 12 meses com o total gasto em cada um e, ao lado, os dias do mês escolhido coloridos conforme o gasto do dia. Enquanto ele ou outro pop-up está aberto, a página de fundo não rola.
 - **Navegar entre os meses** e ver o resumo de cada um: receitas, despesas, saldo e quanto da receita sobrou, comparando com o mês anterior.
 - **Gastos por semana**: quanto saiu em cada semana do mês, com a média e a semana mais cara.
 - **Gasto acumulado no mês**: a curva do que já foi gasto dia a dia, comparada com a receita do mês e com o total do mês anterior, e a projeção de como o mês fecha se o ritmo continuar.

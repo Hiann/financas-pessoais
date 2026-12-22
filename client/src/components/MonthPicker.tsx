@@ -1,64 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '../api/client';
-import type { DayTotal } from '../types';
+import { useScrollLock } from '../hooks/useScrollLock';
+import type { DayTotal, MonthTotals } from '../types';
 import { addMonths, currentMonth, money, moneyShort, monthLabel, today } from '../utils/format';
-import { IconCalendar, IconLeft, IconRight } from './Icons';
+import { IconCalendar, IconLeft, IconRight, IconX } from './Icons';
 
 interface Props {
   month: string;
   onChange: (month: string) => void;
 }
 
-const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 export function MonthPicker({ month, onChange }: Props) {
   const [open, setOpen] = useState(false);
-  const [year, setYear] = useState(Number(month.slice(0, 4)));
-  const [days, setDays] = useState<DayTotal[]>([]);
-  const ref = useRef<HTMLDivElement>(null);
   const isCurrent = month === currentMonth();
-
-  useEffect(() => setYear(Number(month.slice(0, 4))), [month]);
-
-  // Gastos de cada dia do mês escolhido, para o calendário.
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    api.daily(month).then((d) => active && setDays(d)).catch(() => active && setDays([]));
-    return () => {
-      active = false;
-    };
-  }, [open, month]);
-
-  // Fecha ao clicar fora ou apertar Esc.
-  useEffect(() => {
-    if (!open) return;
-    const onClick = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  const [y, m] = month.split('-').map(Number);
-  const firstWeekday = new Date(y, m - 1, 1).getDay();
-  const total = new Date(y, m, 0).getDate();
-  const byDay = new Map(days.map((d) => [Number(d.date.slice(8)), d]));
-  const maxExpense = Math.max(1, ...days.map((d) => d.expense));
-  const monthExpense = days.reduce((s, d) => s + d.expense, 0);
-  const now = today();
-  const thisMonth = currentMonth();
+  useScrollLock(open);
 
   return (
-    <div className="month-picker" ref={ref}>
+    <div className="month-picker">
       <button className="icon-btn" onClick={() => onChange(addMonths(month, -1))} aria-label="Mês anterior">
         <IconLeft />
       </button>
-      <button className={`month-picker__label ${open ? 'is-open' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="dialog">
+      <button className="month-picker__label" onClick={() => setOpen(true)} aria-haspopup="dialog" title="Abrir calendário">
         <IconCalendar />
         <span>{monthLabel(month)}</span>
       </button>
@@ -70,76 +36,200 @@ export function MonthPicker({ month, onChange }: Props) {
           hoje
         </button>
       )}
+      {open &&
+        createPortal(
+        <CalendarDialog
+          month={month}
+          onClose={() => setOpen(false)}
+          onPick={(m) => {
+            onChange(m);
+            setOpen(false);
+          }}
+        />,
+          document.body,
+        )}
+    </div>
+  );
+}
 
-      {open && (
-        <div className="calendar" role="dialog" aria-label="Escolher mês">
-          <div className="calendar__year">
-            <button className="icon-btn" onClick={() => setYear(year - 1)} aria-label="Ano anterior">
-              <IconLeft />
-            </button>
-            <strong>{year}</strong>
-            <button className="icon-btn" onClick={() => setYear(year + 1)} aria-label="Próximo ano">
-              <IconRight />
-            </button>
-          </div>
-          <div className="calendar__months">
-            {MONTHS.map((name, i) => {
-              const value = `${year}-${String(i + 1).padStart(2, '0')}`;
-              return (
-                <button
-                  key={value}
-                  className={`calendar__month ${value === month ? 'is-selected' : ''} ${value === thisMonth ? 'is-today' : ''}`}
-                  onClick={() => onChange(value)}
-                >
-                  {name}
-                </button>
-              );
-            })}
-          </div>
+interface DialogProps {
+  month: string;
+  onClose: () => void;
+  onPick: (month: string) => void;
+}
 
-          <div className="calendar__head">
-            <span>{monthLabel(month)}</span>
-            <span className="muted">{money(monthExpense)} em despesas</span>
+/**
+ * Calendário em tela cheia: à esquerda o ano e os 12 meses (com o total gasto em cada um),
+ * à direita os dias do mês destacado. Clicar num mês só mostra os dias; "Abrir" leva o painel para ele.
+ */
+function CalendarDialog({ month, onClose, onPick }: DialogProps) {
+  const [draft, setDraft] = useState(month);
+  const [year, setYear] = useState(Number(month.slice(0, 4)));
+  const [yearTotals, setYearTotals] = useState<MonthTotals[]>([]);
+  const [days, setDays] = useState<DayTotal[]>([]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    let active = true;
+    api.monthly(`${year}-12`, 12).then((r) => active && setYearTotals(r)).catch(() => active && setYearTotals([]));
+    return () => {
+      active = false;
+    };
+  }, [year]);
+
+  useEffect(() => {
+    let active = true;
+    api.daily(draft).then((r) => active && setDays(r)).catch(() => active && setDays([]));
+    return () => {
+      active = false;
+    };
+  }, [draft]);
+
+  function moveDraft(delta: number) {
+    const next = addMonths(draft, delta);
+    setDraft(next);
+    setYear(Number(next.slice(0, 4)));
+  }
+
+  const thisMonth = currentMonth();
+  const now = today();
+  const [y, m] = draft.split('-').map(Number);
+  const firstWeekday = new Date(y, m - 1, 1).getDay();
+  const total = new Date(y, m, 0).getDate();
+  const byDay = new Map(days.map((d) => [Number(d.date.slice(8)), d]));
+  const maxExpense = Math.max(1, ...days.map((d) => d.expense));
+  const draftExpense = days.reduce((s, d) => s + d.expense, 0);
+  const draftIncome = days.reduce((s, d) => s + d.income, 0);
+  const maxMonth = Math.max(1, ...yearTotals.map((t) => t.expense));
+
+  return (
+    <div className="cal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="cal" role="dialog" aria-modal="true" aria-label="Escolher mês">
+        <header className="cal__header">
+          <div>
+            <span className="cal__eyebrow">calendário</span>
+            <h2>Escolha o mês</h2>
           </div>
-          <div className="calendar__grid">
-            {WEEKDAYS.map((d, i) => (
-              <span key={i} className="calendar__weekday">
-                {d}
-              </span>
-            ))}
-            {Array.from({ length: firstWeekday }, (_, i) => (
-              <span key={`e${i}`} />
-            ))}
-            {Array.from({ length: total }, (_, i) => {
-              const day = i + 1;
-              const info = byDay.get(day);
-              const iso = `${month}-${String(day).padStart(2, '0')}`;
-              const level = info?.expense ? Math.ceil((info.expense / maxExpense) * 4) : 0;
-              return (
-                <span
-                  key={day}
-                  className={`calendar__day level-${level} ${iso === now ? 'is-today' : ''} ${iso > now ? 'is-future' : ''}`}
-                  title={info ? `${day}/${m}: ${money(info.expense)} de despesa${info.income ? `, ${money(info.income)} de receita` : ''}` : `${day}/${m}: sem lançamentos`}
-                >
-                  <b>{day}</b>
-                  {info?.expense ? <small>{moneyShort(info.expense).replace('R$ ', '')}</small> : null}
-                  {info?.income ? <i className="calendar__income" /> : null}
+          <button className="icon-btn" onClick={onClose} aria-label="Fechar">
+            <IconX />
+          </button>
+        </header>
+
+        <div className="cal__body">
+          <section className="cal__months-panel">
+            <div className="cal__year">
+              <button className="cal__arrow" onClick={() => setYear(year - 1)} aria-label="Ano anterior">
+                <IconLeft />
+              </button>
+              <strong>{year}</strong>
+              <button className="cal__arrow" onClick={() => setYear(year + 1)} aria-label="Próximo ano">
+                <IconRight />
+              </button>
+            </div>
+            <div className="cal__months">
+              {MONTHS.map((name, i) => {
+                const value = `${year}-${String(i + 1).padStart(2, '0')}`;
+                const t = yearTotals.find((x) => x.month === value);
+                const future = value > thisMonth;
+                return (
+                  <button
+                    key={value}
+                    className={`cal__month ${value === draft ? 'is-selected' : ''} ${value === month ? 'is-open' : ''} ${future ? 'is-future' : ''}`}
+                    onClick={() => setDraft(value)}
+                    onDoubleClick={() => onPick(value)}
+                  >
+                    <span className="cal__month-name">
+                      {name.slice(0, 3)}
+                      {value === thisMonth && <em>atual</em>}
+                    </span>
+                    <span className="cal__month-value">{t && t.expense > 0 ? moneyShort(t.expense) : '—'}</span>
+                    <span className="cal__month-bar">
+                      <span style={{ width: `${((t?.expense ?? 0) / maxMonth) * 100}%` }} />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="cal__hint">Valores = despesas do mês. Clique para ver os dias; dois cliques para abrir.</p>
+          </section>
+
+          <section className="cal__days-panel">
+            <div className="cal__days-head">
+              <button className="cal__arrow" onClick={() => moveDraft(-1)} aria-label="Mês anterior">
+                <IconLeft />
+              </button>
+              <div className="cal__days-title">
+                <strong>{monthLabel(draft)}</strong>
+                <span>
+                  <b className="is-expense">{money(draftExpense)}</b> gastos · <b className="is-income">{money(draftIncome)}</b> recebidos
                 </span>
-              );
-            })}
-          </div>
-          <div className="calendar__legend">
-            <span>menos</span>
-            {[1, 2, 3, 4].map((l) => (
-              <i key={l} className={`calendar__swatch level-${l}`} />
-            ))}
-            <span>mais gasto</span>
-            <span className="calendar__legend-income">
-              <i className="calendar__income" /> teve receita
-            </span>
-          </div>
+              </div>
+              <button className="cal__arrow" onClick={() => moveDraft(1)} aria-label="Próximo mês">
+                <IconRight />
+              </button>
+            </div>
+            <div className="cal__grid">
+              {WEEKDAYS.map((d) => (
+                <span key={d} className="cal__weekday">
+                  {d}
+                </span>
+              ))}
+              {Array.from({ length: firstWeekday }, (_, i) => (
+                <span key={`e${i}`} className="cal__blank" />
+              ))}
+              {Array.from({ length: total }, (_, i) => {
+                const day = i + 1;
+                const info = byDay.get(day);
+                const iso = `${draft}-${String(day).padStart(2, '0')}`;
+                const level = info?.expense ? Math.max(1, Math.ceil((info.expense / maxExpense) * 4)) : 0;
+                return (
+                  <span
+                    key={day}
+                    className={`cal__day level-${level} ${iso === now ? 'is-today' : ''} ${iso > now ? 'is-future' : ''}`}
+                    title={info ? `${money(info.expense)} de despesa${info.income ? ` · ${money(info.income)} de receita` : ''}` : 'Sem lançamentos'}
+                  >
+                    <b>{day}</b>
+                    {info?.expense ? <small>{moneyShort(info.expense).replace('R$ ', '')}</small> : null}
+                    {info?.income ? <i className="cal__income" title="Teve receita" /> : null}
+                  </span>
+                );
+              })}
+            </div>
+            <div className="cal__legend">
+              <span>Gasto no dia:</span>
+              <span className="cal__scale">
+                pouco
+                {[1, 2, 3, 4].map((l) => (
+                  <i key={l} className={`level-${l}`} />
+                ))}
+                muito
+              </span>
+              <span className="cal__legend-income">
+                <i className="cal__income" /> entrou dinheiro
+              </span>
+            </div>
+          </section>
         </div>
-      )}
+
+        <footer className="cal__footer">
+          <button className="btn btn--ghost" onClick={() => onPick(thisMonth)}>
+            Ir para o mês atual
+          </button>
+          <div className="cal__footer-right">
+            <button className="btn btn--ghost" onClick={onClose}>
+              Cancelar
+            </button>
+            <button className="btn btn--primary" onClick={() => onPick(draft)}>
+              Abrir {monthLabel(draft)}
+            </button>
+          </div>
+        </footer>
+      </div>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { IconX } from './Icons';
+import { useScrollLock } from '../hooks/useScrollLock';
 
 interface Props {
   open: boolean;
@@ -12,6 +13,7 @@ interface Props {
 /** Janela modal usando o elemento <dialog> nativo (foco e tecla Esc já funcionam). */
 export function Modal({ open, title, onClose, children, wide = false }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  useScrollLock(open);
 
   useEffect(() => {
     const dialog = ref.current;
