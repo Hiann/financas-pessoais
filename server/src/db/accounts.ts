@@ -1,5 +1,4 @@
-import type { ResultSetHeader, RowDataPacket } from 'mysql2';
-import type { Pool } from './connection.ts';
+import type { ResultSetHeader, RowDataPacket, Pool } from './connection.ts';
 import { ExtrasError, invoicePeriod } from './extras.ts';
 import { addMonths } from '../utils/month.ts';
 
@@ -98,7 +97,7 @@ export function createAccounts(pool: Pool) {
       if (Number(sum.total) <= 0) throw new ExtrasError(400, 'Essa fatura está zerada');
       await pool.query(
         `INSERT INTO invoice_payments (card_id, month, account_id, amount, paid_at) VALUES (?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE account_id = VALUES(account_id), amount = VALUES(amount), paid_at = VALUES(paid_at)`,
+         ON CONFLICT (card_id, month) DO UPDATE SET account_id = EXCLUDED.account_id, amount = EXCLUDED.amount, paid_at = EXCLUDED.paid_at`,
         [cardId, month, accountId, sum.total, todayIso()],
       );
       return { amount: round(Number(sum.total)) };

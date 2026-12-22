@@ -1,17 +1,18 @@
-import { mkdirSync } from 'node:fs';
-import { unlink } from 'node:fs/promises';
-import { join } from 'node:path';
-import { config } from '../config.ts';
+import type { Pool, PoolConnection, RowDataPacket } from '../db/connection.ts';
 
-/** Pasta onde ficam as fotos de comprovante (fora do banco, para ele não crescer à toa). */
-export function receiptsDir() {
-  mkdirSync(config.uploadsDir, { recursive: true });
-  return config.uploadsDir;
+type Db = Pool | PoolConnection;
+
+/** O arquivo do comprovante fica na tabela receipts: na nuvem não há disco que dure entre execuções. */
+export async function saveReceiptFile(db: Db, file: string, data: Buffer) {
+  await db.query('INSERT INTO receipts (file, data) VALUES (?, ?) ON CONFLICT (file) DO UPDATE SET data = EXCLUDED.data RETURNING file', [file, data]);
 }
 
-export const receiptPath = (file: string) => join(receiptsDir(), file);
+export async function readReceiptFile(db: Db, file: string): Promise<Buffer | null> {
+  const [rows] = await db.query<RowDataPacket[]>('SELECT data FROM receipts WHERE file = ?', [file]);
+  return (rows[0]?.data as Buffer) ?? null;
+}
 
-export async function removeReceipt(file: string | null | undefined) {
+export async function removeReceipt(db: Db, file: string | null | undefined) {
   if (!file) return;
-  await unlink(receiptPath(file)).catch(() => {});
+  await db.query('DELETE FROM receipts WHERE file = ?', [file]);
 }

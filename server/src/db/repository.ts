@@ -1,5 +1,4 @@
-import type { ResultSetHeader, RowDataPacket } from 'mysql2';
-import type { Pool } from './connection.ts';
+import type { ResultSetHeader, RowDataPacket, Pool } from './connection.ts';
 import type { Category, CategoryTotal, EntryType, MonthSummary, MonthTotals, Transaction } from '../types.ts';
 import { addMonths, monthRange } from '../utils/month.ts';
 import { moveToTrash } from './extras.ts';
@@ -150,7 +149,7 @@ export function createRepository(pool: Pool) {
       const [rows] = await pool.query<RowDataPacket[]>(
         `SELECT c.id, c.name, c.type, c.color, COUNT(t.id) AS transactionCount
          FROM categories c LEFT JOIN transactions t ON t.category_id = c.id
-         GROUP BY c.id ORDER BY c.type DESC, c.name`,
+         GROUP BY c.id ORDER BY c.type, c.name`,
       );
       return rows as Category[];
     },
@@ -233,7 +232,7 @@ export function createRepository(pool: Pool) {
         params.push(filter.categoryId);
       }
       if (filter.search) {
-        where.push('(t.description LIKE ? OR t.notes LIKE ?)');
+        where.push('(t.description ILIKE ? OR t.notes ILIKE ?)');
         const term = `%${filter.search.replace(/[\\%_]/g, '\\$&')}%`;
         params.push(term, term);
       }
@@ -333,7 +332,7 @@ export function createRepository(pool: Pool) {
       const [start] = monthRange(month);
       const [end] = monthRange(addMonths(month, months));
       const [byMonth] = await pool.query<RowDataPacket[]>(
-        `SELECT DATE_FORMAT(date, '%Y-%m') AS month, SUM(amount) AS total, COUNT(*) AS count
+        `SELECT to_char(date, 'YYYY-MM') AS month, SUM(amount) AS total, COUNT(*) AS count
          FROM transactions WHERE purchase_id IS NOT NULL AND date >= ? AND date < ?
          GROUP BY month`,
         [start, end],
@@ -342,17 +341,17 @@ export function createRepository(pool: Pool) {
       const [purchases] = await pool.query<RowDataPacket[]>(
         `SELECT p.id, p.description, p.total_amount AS totalAmount, p.installments, p.purchase_date AS purchaseDate,
                 c.name AS categoryName, c.color AS categoryColor,
-                SUM(t.date < ?) AS charged,
+                SUM(CASE WHEN t.date < ? THEN 1 ELSE 0 END) AS charged,
                 MIN(CASE WHEN t.date >= ? THEN t.date END) AS nextDate,
                 MIN(CASE WHEN t.date >= ? THEN t.amount END) AS nextAmount,
                 MAX(t.date) AS lastDate
          FROM purchases p
          JOIN categories c ON c.id = p.category_id
          JOIN transactions t ON t.purchase_id = p.id
-         GROUP BY p.id
-         HAVING nextDate IS NOT NULL
-         ORDER BY nextDate, p.id`,
-        [start, start, start],
+         GROUP BY p.id, c.name, c.color
+         HAVING MIN(CASE WHEN t.date >= ? THEN t.date END) IS NOT NULL
+         ORDER BY "nextDate", p.id`,
+        [start, start, start, start],
       );
       return {
         months: Array.from({ length: months }, (_, i) => {
@@ -452,7 +451,7 @@ export function createRepository(pool: Pool) {
       }
       await pool.query(
         `INSERT INTO budgets (category_id, month, amount) VALUES (?, ?, ?)
-         ON DUPLICATE KEY UPDATE amount = VALUES(amount)`,
+         ON CONFLICT (category_id, month) DO UPDATE SET amount = EXCLUDED.amount`,
         [categoryId, month, amount],
       );
       return { categoryId, month, amount };
@@ -461,8 +460,9 @@ export function createRepository(pool: Pool) {
     /** Repete no mês de destino os limites do mês de origem que ainda não existem lá. */
     async copyBudgets(fromMonth: string, toMonth: string): Promise<number> {
       const [result] = await pool.query<ResultSetHeader>(
-        `INSERT IGNORE INTO budgets (category_id, month, amount)
-         SELECT category_id, ?, amount FROM budgets WHERE month = ?`,
+        `INSERT INTO budgets (category_id, month, amount)
+         SELECT category_id, ?, amount FROM budgets WHERE month = ?
+         ON CONFLICT (category_id, month) DO NOTHING RETURNING id`,
         [toMonth, fromMonth],
       );
       return result.affectedRows;
@@ -478,7 +478,7 @@ export function createRepository(pool: Pool) {
          LEFT JOIN transactions t ON t.category_id = c.id AND t.date >= ? AND t.date < ?
          LEFT JOIN budgets b ON b.category_id = c.id AND b.month = ?
          GROUP BY c.id, b.amount
-         HAVING total > 0 OR budget IS NOT NULL
+         HAVING COALESCE(SUM(t.amount), 0) > 0 OR b.amount IS NOT NULL
          ORDER BY total DESC`,
         [start, end, month],
       );
@@ -496,7 +496,7 @@ export function createRepository(pool: Pool) {
     async monthlyTotals(endMonth: string, months: number): Promise<MonthTotals[]> {
       const startMonth = addMonths(endMonth, -(months - 1));
       const [rows] = await pool.query<RowDataPacket[]>(
-        `SELECT DATE_FORMAT(date, '%Y-%m') AS month,
+        `SELECT to_char(date, 'YYYY-MM') AS month,
                 COALESCE(SUM(CASE WHEN type = 'income' THEN amount END), 0) AS income,
                 COALESCE(SUM(CASE WHEN type = 'expense' THEN amount END), 0) AS expense
          FROM transactions

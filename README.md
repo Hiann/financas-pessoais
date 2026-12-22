@@ -2,7 +2,7 @@
 
 Painel para controlar receitas e despesas do mês. Você registra o que entrou e o que saiu, separa por categoria, define um limite de gasto para cada uma e acompanha tudo em gráficos.
 
-Feito com **React**, **Node.js** e **MySQL**.
+Feito com **React**, **Node.js** e **PostgreSQL**. No ar na Vercel, com banco Prisma Postgres.
 
 ## O que dá para fazer
 
@@ -60,8 +60,9 @@ Cadastre o banco, a poupança e a carteira com o saldo de hoje. Cada lançamento
 | --- | --- |
 | Front-end | React 18, TypeScript, Vite. Gráficos em SVG feitos à mão, sem biblioteca. |
 | Back-end | Node.js, Express 5, TypeScript, validação com Zod |
-| Banco | MySQL 8, com migrações em SQL versionadas |
-| Testes | `node:test` contra um banco MySQL de testes |
+| Banco | PostgreSQL (Prisma Postgres em produção), com migrações em SQL versionadas |
+| Hospedagem | Vercel: painel estático e a API numa função serverless |
+| Testes | `node:test` contra um Postgres de testes, rodando no GitHub Actions a cada envio |
 | CI | GitHub Actions rodando checagem de tipos, testes e build |
 
 ## Estrutura
@@ -83,7 +84,7 @@ financas-pessoais/
 │   │   └── utils/               # Meses e geração do CSV
 │   └── test/                    # Testes automatizados
 ├── database/init/               # Cria o banco de testes no Docker
-└── docker-compose.yml           # MySQL local
+└── docker-compose.yml           # Postgres local
 ```
 
 ## Banco de dados
@@ -95,17 +96,17 @@ financas-pessoais/
 - `budgets`: limite de uma categoria em um mês (`AAAA-MM`). Cada categoria tem no máximo um limite por mês.
 - `schema_migrations`: controla quais migrações já rodaram.
 
-Os valores ficam em `DECIMAL(12,2)`, para não ter erro de arredondamento com dinheiro.
+Os valores ficam em `NUMERIC(12,2)`, para não ter erro de arredondamento com dinheiro.
 
 ## Como rodar
 
-Precisa de **Node.js 20 ou mais novo** e de **Docker** (ou um MySQL 8 instalado).
+Precisa de **Node.js 20 ou mais novo** e de **Docker** (ou um PostgreSQL instalado).
 
 ```bash
 # 1. Dependências
 npm install
 
-# 2. Banco MySQL no Docker (porta 3310)
+# 2. Banco Postgres no Docker (porta 5433)
 npm run db:up
 
 # 3. Configuração
@@ -120,23 +121,37 @@ npm run dev
 
 O painel abre em http://localhost:5173 e a API responde em http://localhost:3334. As migrações rodam sozinhas quando a API sobe.
 
-Se preferir usar um MySQL que já está instalado, crie o banco e ajuste `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` e `DB_NAME` em `server/.env`.
+Se preferir usar um Postgres que já está instalado, crie o banco e ajuste `DATABASE_URL` em `server/.env`.
 
 ### Testes
 
 Os testes usam o banco `financas_test`, que o Docker já cria:
 
 ```bash
-DB_NAME=financas_test npm test
+DATABASE_URL=postgres://financas:financas123@localhost:5433/financas_test npm test
 ```
 
 No PowerShell:
 
 ```powershell
-$env:DB_NAME="financas_test"; npm test
+$env:DATABASE_URL="postgres://financas:financas123@localhost:5433/financas_test"; npm test
 ```
 
 ### Produção
+
+O projeto está na Vercel, ligado a este repositório: cada envio para a `main` publica uma versão nova. O `scripts/vercel-build.mjs`:
+1. roda as migrações no banco;
+2. compila o painel;
+3. empacota a API numa função só.
+
+Variáveis de ambiente na Vercel:
+- `DATABASE_URL`: preenchida pela integração do Prisma Postgres.
+- `APP_PASSWORD`: a senha para entrar no painel.
+- `SESSION_SECRET`: um texto aleatório longo.
+
+Sem a senha e o segredo, a API fica bloqueada, para os dados nunca ficarem abertos.
+
+Para rodar num servidor próprio:
 
 ```bash
 npm run build   # gera o painel em client/dist

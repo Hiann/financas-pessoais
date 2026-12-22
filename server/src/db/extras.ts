@@ -1,5 +1,4 @@
-import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import type { Pool } from './connection.ts';
+import type { PoolConnection, ResultSetHeader, RowDataPacket, Pool } from './connection.ts';
 import { removeReceipt } from '../utils/receipts.ts';
 import { addMonths } from '../utils/month.ts';
 
@@ -26,6 +25,11 @@ export async function moveToTrash(db: Db, where: string, params: unknown[]): Pro
     await db.query('DELETE FROM transactions WHERE id = ?', [row.id]);
   }
   return ids;
+}
+
+/** Depois de inserir linhas com id definido, acerta o contador para o próximo id não repetir. */
+async function resetSequence(db: Db, table: string) {
+  await db.query(`SELECT setval(pg_get_serial_sequence('${table}', 'id'), COALESCE((SELECT MAX(id) FROM ${table}), 0) + 1, false)`);
 }
 
 /** Dia do mês limitado ao último dia daquele mês (ex.: dia 31 em fevereiro vira 28). */
@@ -214,7 +218,7 @@ export function createExtras(pool: Pool) {
     // ---------- Lixeira ----------
     /** Lista a lixeira, apagando de vez o que está lá há mais de 30 dias. */
     async listTrash() {
-      const [old] = await pool.query<RowDataPacket[]>('SELECT id, data FROM trash WHERE deleted_at < NOW() - INTERVAL 30 DAY');
+      const [old] = await pool.query<RowDataPacket[]>("SELECT id, data FROM trash WHERE deleted_at < NOW() - INTERVAL '30 days'");
       for (const o of old) await this.deleteForever(o.id);
       const [rows] = await pool.query<RowDataPacket[]>(
         'SELECT id, data, deleted_at AS deletedAt FROM trash ORDER BY deleted_at DESC, id DESC LIMIT 300',
@@ -261,6 +265,7 @@ export function createExtras(pool: Pool) {
           await exists('accounts', d.account_id),
         ],
       );
+      if (!taken) await resetSequence(pool, 'transactions');
       await pool.query('DELETE FROM trash WHERE id = ?', [trashId]);
     },
 
@@ -268,7 +273,7 @@ export function createExtras(pool: Pool) {
       const [[row]] = await pool.query<RowDataPacket[]>('SELECT data FROM trash WHERE id = ?', [trashId]);
       if (!row) return false;
       const d = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
-      await removeReceipt(d.receipt_file);
+      await removeReceipt(pool, d.receipt_file);
       await pool.query('DELETE FROM trash WHERE id = ?', [trashId]);
       return true;
     },
@@ -293,7 +298,7 @@ export function createExtras(pool: Pool) {
       const current = await this.getReceipt(transactionId);
       if (!current) throw new ExtrasError(404, 'Lançamento não encontrado');
       await pool.query('UPDATE transactions SET receipt_file = ?, receipt_name = ?, receipt_mime = ? WHERE id = ?', [file, name, mime, transactionId]);
-      if (current.file && current.file !== file) await removeReceipt(current.file);
+      if (current.file && current.file !== file) await removeReceipt(pool, current.file);
     },
 
     // ---------- Sugestões (lançamento rápido) ----------
@@ -304,11 +309,11 @@ export function createExtras(pool: Pool) {
       const [rows] = await pool.query<RowDataPacket[]>(
         `SELECT t.description, t.category_id AS categoryId, COUNT(*) AS uses, MAX(t.date) AS lastDate,
                 (SELECT t2.amount FROM transactions t2 WHERE t2.description = t.description ORDER BY t2.date DESC, t2.id DESC LIMIT 1) AS lastAmount,
-                (t.description LIKE ?) AS startsWith
+                (t.description ILIKE ?) AS startsWith
          FROM transactions t
-         WHERE t.description LIKE ?
+         WHERE t.description ILIKE ?
          GROUP BY t.description, t.category_id
-         ORDER BY startsWith DESC, uses DESC, lastDate DESC
+         ORDER BY "startsWith" DESC, uses DESC, "lastDate" DESC
          LIMIT 6`,
         [`${term}%`, `%${term}%`],
       );
@@ -363,14 +368,13 @@ export function createExtras(pool: Pool) {
       const conn = await pool.getConnection();
       try {
         await conn.beginTransaction();
-        await conn.query('SET FOREIGN_KEY_CHECKS = 0');
         for (const table of [...BACKUP_TABLES].reverse()) await conn.query(`DELETE FROM ${table}`);
         let total = 0;
         for (const table of BACKUP_TABLES) {
           const rows = backup.data[table] ?? [];
           if (!Array.isArray(rows)) throw new ExtrasError(400, `Tabela ${table} inválida no backup`);
-          const [cols] = await conn.query<RowDataPacket[]>(`SHOW COLUMNS FROM ${table}`);
-          const allowed = new Set(cols.map((c) => c.Field as string));
+          const [cols] = await conn.query<RowDataPacket[]>('SELECT column_name AS name FROM information_schema.columns WHERE table_name = ?', [table]);
+          const allowed = new Set(cols.map((c) => c.name as string));
           for (const row of rows) {
             const keys = Object.keys(row).filter((k) => allowed.has(k));
             if (!keys.length) continue;
@@ -380,16 +384,15 @@ export function createExtras(pool: Pool) {
               if (v !== null && typeof v === 'object') return JSON.stringify(v);
               return v;
             });
-            await conn.query(`INSERT INTO ${table} (${keys.map((k) => `\`${k}\``).join(', ')}) VALUES (?)`, [values]);
+            await conn.query(`INSERT INTO ${table} (${keys.map((k) => `"${k}"`).join(', ')}) VALUES (?)`, [values]);
             total++;
           }
+          await resetSequence(conn, table);
         }
-        await conn.query('SET FOREIGN_KEY_CHECKS = 1');
         await conn.commit();
         return total;
       } catch (err) {
         await conn.rollback();
-        await conn.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
         throw err;
       } finally {
         conn.release();

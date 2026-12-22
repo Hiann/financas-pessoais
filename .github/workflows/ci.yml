@@ -10,33 +10,27 @@ jobs:
     runs-on: ubuntu-latest
 
     services:
-      mysql:
-        image: mysql:8.4
+      postgres:
+        image: postgres:17
         env:
-          MYSQL_ROOT_PASSWORD: root123
-          MYSQL_DATABASE: financas_test
-          MYSQL_USER: financas
-          MYSQL_PASSWORD: financas123
+          POSTGRES_USER: financas
+          POSTGRES_PASSWORD: financas123
+          POSTGRES_DB: financas_test
         ports:
-          - 3306:3306
+          - 5432:5432
         options: >-
-          --health-cmd="mysqladmin ping -h localhost -uroot -proot123"
+          --health-cmd="pg_isready -U financas"
           --health-interval=5s
           --health-retries=20
 
     env:
-      DB_HOST: 127.0.0.1
-      DB_PORT: 3306
-      DB_USER: financas
-      DB_PASSWORD: financas123
-      DB_NAME: financas_test
-      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
+      DATABASE_URL: postgres://financas:financas123@127.0.0.1:5432/financas_test
 
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run typecheck

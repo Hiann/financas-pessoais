@@ -1,12 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
 import express, { Router } from 'express';
 import { z } from 'zod';
 import type { Pool } from '../db/connection.ts';
 import { clearData, loadDemo } from '../db/demo.ts';
 import type { Extras } from '../db/extras.ts';
 import { currentMonth } from '../utils/month.ts';
-import { receiptPath, receiptsDir } from '../utils/receipts.ts';
+import { readReceiptFile, saveReceiptFile } from '../utils/receipts.ts';
 import { bulkSchema, cardSchema, dateSchema, depositSchema, firstError, goalSchema, monthSchema, receiptSchema } from './validation.ts';
 
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf' };
@@ -95,19 +94,20 @@ export function extrasRouter(extras: Extras, pool: Pool) {
     if (!parsed.success) return void res.status(400).json({ error: firstError(parsed.error) });
     const buffer = Buffer.from(parsed.data.data, 'base64');
     if (buffer.length > 5 * 1024 * 1024) return void res.status(400).json({ error: 'Arquivo grande demais (máximo de 5 MB)' });
-    receiptsDir();
     const file = `${id(req.params.id)}-${randomBytes(8).toString('hex')}.${EXT[parsed.data.mime]}`;
-    await writeFile(receiptPath(file), buffer);
+    await saveReceiptFile(pool, file, buffer);
     await extras.setReceipt(id(req.params.id), file, parsed.data.name, parsed.data.mime);
     res.json({ ok: true });
   });
   router.get('/transactions/:id/receipt', async (req, res) => {
     const r = await extras.getReceipt(id(req.params.id));
     if (!r?.file) return void res.status(404).json({ error: 'Sem comprovante' });
+    const data = await readReceiptFile(pool, r.file);
+    if (!data) return void res.status(404).json({ error: 'Arquivo do comprovante não encontrado' });
     res.setHeader('Content-Type', r.mime ?? 'application/octet-stream');
     res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(r.name ?? r.file)}"`);
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.sendFile(receiptPath(r.file));
+    res.send(data);
   });
   router.delete('/transactions/:id/receipt', async (req, res) => {
     await extras.setReceipt(id(req.params.id), null, null, null);

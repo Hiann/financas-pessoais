@@ -1,5 +1,4 @@
-import type { ResultSetHeader } from 'mysql2';
-import type { Pool } from './connection.ts';
+import type { ResultSetHeader, Pool } from './connection.ts';
 import { createRepository } from './repository.ts';
 import { createAccounts } from './accounts.ts';
 import { addMonths, currentMonth } from '../utils/month.ts';
@@ -9,8 +8,8 @@ const DATA_TABLES = ['invoice_payments', 'trash', 'goal_deposits', 'goals', 'bud
 
 /** Apaga lançamentos, parcelas, contas fixas, limites, cartões, metas e a lixeira. As categorias ficam. */
 export async function clearData(pool: Pool) {
-  const [files] = await pool.query<import('mysql2').RowDataPacket[]>('SELECT receipt_file FROM transactions WHERE receipt_file IS NOT NULL');
-  for (const f of files) await removeReceipt(f.receipt_file);
+  const [files] = await pool.query<import('./connection.ts').RowDataPacket[]>('SELECT receipt_file FROM transactions WHERE receipt_file IS NOT NULL');
+  for (const f of files) await removeReceipt(pool, f.receipt_file);
   for (const table of DATA_TABLES) await pool.query(`DELETE FROM ${table}`);
 }
 
