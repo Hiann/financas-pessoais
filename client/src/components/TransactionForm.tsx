@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../api/client';
-import type { Card, Category, EntryType, PaymentMethod, PurchaseInput, Transaction, TransactionInput } from '../types';
+import type { Account, Card, Category, EntryType, PaymentMethod, PurchaseInput, Transaction, TransactionInput } from '../types';
 import { dateLabel, money, monthLabel, PAYMENT_LABELS, today } from '../utils/format';
 
 export type FormResult = ({ kind: 'single'; data: TransactionInput } | { kind: 'purchase'; data: PurchaseInput }) & {
@@ -11,6 +11,7 @@ export type FormResult = ({ kind: 'single'; data: TransactionInput } | { kind: '
 interface Props {
   categories: Category[];
   cards: Card[];
+  accounts?: Account[];
   initial?: Transaction;
   onSubmit: (result: FormResult) => Promise<void>;
   onCancel: () => void;
@@ -37,7 +38,7 @@ function shift(date: string, months: number) {
   return t.toISOString().slice(0, 10);
 }
 
-export function TransactionForm({ categories, cards, initial, onSubmit, onCancel }: Props) {
+export function TransactionForm({ categories, cards, accounts = [], initial, onSubmit, onCancel }: Props) {
   const [type, setType] = useState<EntryType>(initial?.type ?? 'expense');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [amount, setAmount] = useState(initial ? initial.amount.toFixed(2).replace('.', ',') : '');
@@ -46,6 +47,7 @@ export function TransactionForm({ categories, cards, initial, onSubmit, onCancel
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [method, setMethod] = useState<PaymentMethod | ''>(initial?.paymentMethod ?? '');
   const [cardId, setCardId] = useState<number | ''>(initial?.cardId ?? '');
+  const [accountId, setAccountId] = useState<number | ''>(initial ? (initial.accountId ?? '') : ((accounts.find((a) => a.kind === 'conta') ?? accounts[0])?.id ?? ''));
   const [receipt, setReceipt] = useState<File | null>(null);
   const [removeReceipt, setRemoveReceipt] = useState(false);
   const [split_, setSplit] = useState(false);
@@ -91,7 +93,13 @@ export function TransactionForm({ categories, cards, initial, onSubmit, onCancel
       else
         await onSubmit({
           kind: 'single',
-          data: { ...base, amount: value, paymentMethod: type === 'expense' ? method || null : null, cardId: type === 'expense' && method === 'credito' ? cardId || null : null },
+          data: {
+            ...base,
+            amount: value,
+            paymentMethod: type === 'expense' ? method || null : null,
+            cardId: type === 'expense' && method === 'credito' ? cardId || null : null,
+            accountId: type === 'expense' && method === 'credito' ? null : accountId || null,
+          },
           ...extra,
         });
     } catch (err) {
@@ -183,6 +191,20 @@ export function TransactionForm({ categories, cards, initial, onSubmit, onCancel
             </label>
           )}
         </div>
+      )}
+
+      {accounts.length > 0 && !parceled && !(type === 'expense' && method === 'credito') && (
+        <label className="field">
+          <span>{type === 'income' ? 'Entrou em qual conta' : 'Saiu de qual conta'}</span>
+          <select value={accountId} onChange={(e) => setAccountId(e.target.value ? Number(e.target.value) : '')}>
+            <option value="">Nenhuma (não mexe no saldo)</option>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
 
       {initial?.installmentNumber && (

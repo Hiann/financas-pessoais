@@ -18,9 +18,9 @@ export function Onboarding({ onDemo, onCreate, onRecurring, onImport }: Props) {
       </div>
       <ol className="onboarding__steps">
         <li>
-          <strong>1. Cadastre as contas fixas</strong>
-          <span className="muted">Aluguel, internet, salário... Depois elas são lançadas todo mês com um clique.</span>
-          <button className="btn btn--ghost btn--sm" onClick={onRecurring}><IconRepeat /> Contas fixas</button>
+          <strong>1. Cadastre suas contas</strong>
+          <span className="muted">O banco e a carteira, com o saldo de hoje. Assim o painel mostra quanto você tem de verdade.</span>
+          <button className="btn btn--ghost btn--sm" onClick={onRecurring}><IconRepeat /> Cadastrar contas</button>
         </li>
         <li>
           <strong>2. Lance o que você gastou</strong>

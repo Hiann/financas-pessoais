@@ -25,21 +25,25 @@ Feito com **React**, **Node.js** e **MySQL**.
 - Tema claro e escuro e layout adaptado para celular.
 
 
-## Novidades da versão 2
+## Como o painel está organizado
 
-- Menu lateral que recolhe (fica salvo), com páginas: Visão geral, Lançamentos, Contas fixas, Parcelas, Cartões, Metas, Relatórios, Lixeira e Ajustes.
-- Lançamento rápido: digite "cinema 60" ou "uber 23,50 ontem"; a categoria vem do histórico.
-- Cartões de crédito com fatura por mês (dia de fechamento e vencimento), limite e próximas faturas.
-- Forma de pagamento (Pix, débito, crédito, dinheiro, boleto) e foto ou PDF do comprovante.
-- Metas de economia com quanto guardar por mês até o prazo.
-- Resumo do mês em texto, "quanto posso gastar por dia" e comparação de dois meses.
-- Apagar manda para a lixeira (30 dias), com botão "Desfazer" no aviso.
-- Edição direto na linha (descrição e valor) e botão de duplicar.
-- Importação de extrato CSV (Nubank conta e cartão, Inter) arrastando o arquivo.
-- Clique nas semanas, nos dias do gráfico acumulado ou nas categorias para filtrar a lista.
-- Backup e restauração em JSON, dados de exemplo e "apagar tudo".
-- Modo privacidade (tecla P), tema automático, animações, carregamento com esqueleto, dicas nos cards.
-- Instalável como aplicativo (PWA) e login opcional com senha (`APP_PASSWORD` e `SESSION_SECRET` no `.env`).
+O painel tem 4 páginas e Ajustes. No celular, o menu vira uma barra embaixo, com o botão "+" para lançar.
+
+- **Início**:
+  - Saldo nas contas e quanto sobrou no mês.
+  - Quanto ainda dá para gastar por dia.
+  - O que vence nos próximos 7 dias, com o botão "Paguei".
+  - Onde você mais gastou e os últimos lançamentos.
+- **Lançamentos**: a lista completa, com busca, filtros, edição direto na linha, duplicar e apagar com "Desfazer".
+- **Planejamento**: contas fixas, parcelas, cartões (fatura do mês e "Paguei a fatura"), metas e limites, em abas.
+- **Relatórios**: o resumo do mês em texto e os gráficos, um por vez, em abas (por categoria, por semana, dia a dia, 12 meses e comparação de dois meses).
+- **Ajustes**: contas, categorias, importar extrato CSV, lixeira, backup, tema e dados de exemplo.
+
+### Contas com saldo real
+
+Cadastre o banco, a poupança e a carteira com o saldo de hoje. Cada lançamento sai ou entra numa conta:
+- **Compras no crédito:** não tiram dinheiro da conta na hora. O valor sai quando você marca a fatura como paga.
+- **"Ajustar saldo":** se o saldo do painel não bater com o do banco, digite o valor real. O painel corrige a diferença sem criar lançamento.
 
 ## Regras que o sistema garante
 

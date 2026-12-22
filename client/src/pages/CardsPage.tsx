@@ -6,6 +6,7 @@ import { IconEdit, IconPlus, IconTrash } from '../components/Icons';
 import { Modal } from '../components/Modal';
 import { parseAmount } from '../components/TransactionForm';
 import { useToast } from '../components/Toast';
+import type { PayTarget } from '../components/PayDialog';
 
 const COLORS = ['#8b5cf6', '#ec4899', '#f97316', '#22c55e', '#06b6d4', '#3b82f6', '#eab308', '#94a3b8'];
 
@@ -14,9 +15,10 @@ interface Props {
   version: number;
   onChange: () => void;
   onShowInvoice: (card: Card) => void;
+  onPay: (t: PayTarget) => void;
 }
 
-export function CardsPage({ month, version, onChange, onShowInvoice }: Props) {
+export function CardsPage({ month, version, onChange, onShowInvoice, onPay }: Props) {
   const toast = useToast();
   const [cards, setCards] = useState<Card[] | null>(null);
   const [editing, setEditing] = useState<Card | 'new' | null>(null);
@@ -35,10 +37,7 @@ export function CardsPage({ month, version, onChange, onShowInvoice }: Props) {
   return (
     <div className="page">
       <div className="page__intro">
-        <p className="muted">
-          Cada cartão mostra a fatura de {monthLabel(month)}: as compras no crédito entre o fechamento anterior e o deste mês. Ao lançar uma despesa, escolha
-          "Crédito" e o cartão.
-        </p>
+        <span />
         <button className="btn btn--primary" onClick={() => setEditing('new')}>
           <IconPlus /> Novo cartão
         </button>
@@ -80,6 +79,27 @@ export function CardsPage({ month, version, onChange, onShowInvoice }: Props) {
                 <span className="muted small">
                   compras de {dateLabel(c.invoice.from)} a {dateLabel(c.invoice.to)} · vence {dateLabel(c.invoice.due)}
                 </span>
+                {c.invoice.paid ? (
+                  <span className="small">
+                    Paga em {dateLabel(c.invoice.paid.paidAt)}
+                    {c.invoice.paid.accountName ? ` pelo ${c.invoice.paid.accountName}` : ''} ·{' '}
+                    <button
+                      className="link-btn"
+                      onClick={async () => {
+                        await api.unpayInvoice(c.id, month);
+                        onChange();
+                      }}
+                    >
+                      desfazer
+                    </button>
+                  </span>
+                ) : (
+                  c.invoice.total > 0 && (
+                    <button className="btn btn--primary btn--sm credit-card__pay" onClick={() => onPay({ kind: 'invoice', id: c.id, month, description: `Fatura ${c.name}`, amount: c.invoice.total, type: 'expense' })}>
+                      Paguei a fatura
+                    </button>
+                  )
+                )}
               </div>
               {used !== null && (
                 <div className="credit-card__limit">

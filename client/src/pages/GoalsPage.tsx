@@ -32,7 +32,7 @@ export function GoalsPage({ version, onChange }: { version: number; onChange: ()
     <div className="page">
       <div className="page__intro">
         <p className="muted">
-          Separe dinheiro para objetivos. Com prazo, o painel calcula quanto guardar por mês. Guardado em metas: <strong>{money(totalSaved)}</strong>.
+          Guardado em metas: <strong>{money(totalSaved)}</strong>
         </p>
         <button className="btn btn--primary" onClick={() => setEditing('new')}>
           <IconPlus /> Nova meta

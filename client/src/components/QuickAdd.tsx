@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
-import type { Category, Suggestion } from '../types';
+import type { Account, Category, Suggestion } from '../types';
 import { addDays, money, today } from '../utils/format';
 import { parseAmount } from './TransactionForm';
 import { IconBolt } from './Icons';
@@ -8,6 +8,7 @@ import { useToast } from './Toast';
 
 interface Props {
   categories: Category[];
+  accounts?: Account[];
   onCreated: () => void;
 }
 
@@ -39,7 +40,7 @@ export function parseQuick(text: string) {
   return { description: description ? description[0].toUpperCase() + description.slice(1) : '', amount, date };
 }
 
-export function QuickAdd({ categories, onCreated }: Props) {
+export function QuickAdd({ categories, accounts = [], onCreated }: Props) {
   const toast = useToast();
   const [text, setText] = useState('');
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -71,7 +72,7 @@ export function QuickAdd({ categories, onCreated }: Props) {
     if (!cat) return toast('Escolha a categoria', 'error');
     setBusy(true);
     try {
-      const t = await api.createTransaction({ description: parsed.description, amount, categoryId: cat, date: parsed.date, notes: null });
+      const t = await api.createTransaction({ description: parsed.description, amount, categoryId: cat, date: parsed.date, notes: null, accountId: (accounts.find((a) => a.kind === 'conta') ?? accounts[0])?.id ?? null });
       toast(`${t.type === 'income' ? 'Receita' : 'Despesa'} lançada: ${t.description}, ${money(t.amount)}`);
       setText('');
       setCategoryId('');

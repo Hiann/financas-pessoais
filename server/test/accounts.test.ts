@@ -65,4 +65,11 @@ describe('a pagar', () => {
     await repo.launchRecurring(today.slice(0, 7), [r.id], null);
     assert.ok(!(await accounts.upcoming(7)).some((i) => i.kind === 'recurring' && i.id === r.id));
   });
+
+  it('"Paguei" antes do vencimento entra com a data de hoje e desconta da conta', async () => {
+    const acc = await accounts.saveAccount(null, { name: 'Banco', kind: 'conta', color: '#123456', initialBalance: 100 });
+    const r = await repo.createRecurring({ description: 'Futura', amount: 30, categoryId: lazer, dayOfMonth: 31 });
+    await repo.launchRecurring(today.slice(0, 7), [r.id], acc, today);
+    assert.equal((await accounts.listAccounts())[0].balance, 70);
+  });
 });

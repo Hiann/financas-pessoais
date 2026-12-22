@@ -27,6 +27,8 @@ export interface Transaction {
   cardName: string | null;
   recurringId: number | null;
   receiptName: string | null;
+  accountId: number | null;
+  accountName: string | null;
 }
 export type PaymentMethod = 'pix' | 'debito' | 'credito' | 'dinheiro' | 'boleto';
 export interface TransactionInput {
@@ -37,6 +39,7 @@ export interface TransactionInput {
   notes: string | null;
   paymentMethod?: PaymentMethod | null;
   cardId?: number | null;
+  accountId?: number | null;
 }
 export interface TransactionPage {
   items: Transaction[];
@@ -137,7 +140,7 @@ export interface Card {
   dueDay: number;
   color: string;
   creditLimit: number | null;
-  invoice: { from: string; to: string; closing: string; due: string; total: number; count: number; status: 'aberta' | 'fechada' };
+  invoice: { from: string; to: string; closing: string; due: string; total: number; count: number; status: 'aberta' | 'fechada' | 'paga'; paid: { paidAt: string; amount: number; accountName: string | null } | null };
   upcoming: { month: string; total: number }[];
 }
 export interface CardInput {
@@ -187,4 +190,33 @@ export interface BulkItem {
   categoryId: number;
   date: string;
   notes?: string | null;
+}
+
+export type AccountKind = 'conta' | 'poupanca' | 'dinheiro';
+export interface Account {
+  id: number;
+  name: string;
+  kind: AccountKind;
+  color: string;
+  initialBalance: number;
+  balance: number;
+  count: number;
+}
+export interface AccountInput {
+  name: string;
+  kind: AccountKind;
+  color: string;
+  initialBalance: number;
+}
+export interface UpcomingItem {
+  kind: 'recurring' | 'invoice' | 'scheduled';
+  id: number;
+  month: string;
+  date: string;
+  description: string;
+  amount: number;
+  type: EntryType;
+  categoryName?: string;
+  categoryColor?: string;
+  color?: string;
 }

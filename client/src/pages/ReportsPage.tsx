@@ -3,7 +3,10 @@ import { api } from '../api/client';
 import { CategoryDonut } from '../components/CategoryDonut';
 import { MonthlyChart } from '../components/MonthlyChart';
 import { MonthText } from '../components/MonthText';
-import type { MonthSummary, MonthTotals } from '../types';
+import type { DayTotal, MonthSummary, MonthTotals } from '../types';
+import { CumulativeChart } from '../components/CumulativeChart';
+import { WeeklyChart } from '../components/WeeklyChart';
+import { Tabs, useTab } from '../components/Tabs';
 import { addMonths, money, monthLabel } from '../utils/format';
 
 interface Props {
@@ -12,7 +15,12 @@ interface Props {
   summary: MonthSummary | null;
   onSelectMonth: (m: string) => void;
   onPickCategory: (id: number) => void;
+  daily: DayTotal[];
+  onPickRange: (from: string, to: string) => void;
 }
+
+const TABS = ['summary', 'weeks', 'days', 'year', 'compare'] as const;
+type Tab = (typeof TABS)[number];
 
 function monthOptions(around: string) {
   return Array.from({ length: 25 }, (_, i) => addMonths(around, 12 - i));
@@ -106,27 +114,70 @@ function Compare({ month }: { month: string }) {
   );
 }
 
-export function ReportsPage({ month, monthly, summary, onSelectMonth, onPickCategory }: Props) {
+export function ReportsPage({ month, monthly, summary, daily, onSelectMonth, onPickCategory, onPickRange }: Props) {
+  const [tab, setTab] = useTab<Tab>('reports', 'summary', TABS);
   return (
     <div className="page">
-      <div className="grid-2 grid-2--even">
-        <section>
-          <div className="section-label"><span className="accent">01</span> / resumo de {monthLabel(month)}</div>
-          <div className="card">{summary ? <MonthText month={month} summary={summary} /> : <div className="skeleton skeleton--block" />}</div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'summary', label: 'Resumo' },
+          { id: 'weeks', label: 'Semanas' },
+          { id: 'days', label: 'Dia a dia' },
+          { id: 'year', label: '12 meses' },
+          { id: 'compare', label: 'Comparar' },
+        ]}
+      />
+      {tab === 'summary' && (
+        <div className="report-summary">
+          <section className="panel">
+            <header className="panel__head">
+              <h3>{monthLabel(month)} em poucas palavras</h3>
+            </header>
+            {summary ? <MonthText month={month} summary={summary} /> : <div className="skeleton skeleton--block" />}
+          </section>
+          <section className="panel">
+            <header className="panel__head">
+              <h3>Para onde foi o dinheiro</h3>
+              <span className="panel__meta">clique numa categoria para ver os lançamentos</span>
+            </header>
+            {summary ? <CategoryDonut items={summary.byCategory} total={summary.expense} onPick={onPickCategory} /> : <div className="skeleton skeleton--block" />}
+          </section>
+        </div>
+      )}
+      {tab === 'weeks' && (
+        <section className="panel">
+          <header className="panel__head">
+            <h3>Gastos por semana</h3>
+            <span className="panel__meta">clique numa semana para ver os lançamentos</span>
+          </header>
+          <WeeklyChart month={month} daily={daily} onPick={onPickRange} />
         </section>
-        <section>
-          <div className="section-label"><span className="accent">02</span> / para onde foi o dinheiro</div>
-          <div className="card">{summary && <CategoryDonut items={summary.byCategory} total={summary.expense} onPick={onPickCategory} />}</div>
+      )}
+      {tab === 'days' && (
+        <section className="panel">
+          <header className="panel__head">
+            <h3>Gasto acumulado no mês</h3>
+            <span className="panel__meta">a linha tracejada é a projeção no ritmo atual</span>
+          </header>
+          {summary && <CumulativeChart month={month} daily={daily} income={summary.income} previousExpense={summary.previous.expense} onPickDay={(d) => onPickRange(d, d)} />}
         </section>
-      </div>
-      <section>
-        <div className="section-label"><span className="accent">03</span> / comparar dois meses</div>
-        <div className="card"><Compare month={month} /></div>
-      </section>
-      <section>
-        <div className="section-label"><span className="accent">04</span> / últimos 12 meses</div>
-        <div className="card"><MonthlyChart data={monthly} selected={month} onSelect={onSelectMonth} /></div>
-      </section>
+      )}
+      {tab === 'year' && (
+        <section className="panel">
+          <header className="panel__head">
+            <h3>Últimos 12 meses</h3>
+            <span className="panel__meta">clique num mês para abrir</span>
+          </header>
+          <MonthlyChart data={monthly} selected={month} onSelect={onSelectMonth} />
+        </section>
+      )}
+      {tab === 'compare' && (
+        <section className="panel">
+          <Compare month={month} />
+        </section>
+      )}
     </div>
   );
 }

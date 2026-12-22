@@ -36,6 +36,7 @@ function toInput(t: Transaction) {
     notes: t.notes,
     paymentMethod: t.paymentMethod,
     cardId: t.cardId,
+    accountId: t.accountId,
   };
 }
 
@@ -201,7 +202,7 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
                   {t.recurringId && <span className="badge-soft" title="Conta fixa">fixa</span>}
                 </span>
                 <span className="table__meta muted">
-                  {t.paymentMethod && <span>{t.cardName ?? PAYMENT_LABELS[t.paymentMethod]}</span>}
+                  {(t.cardName || t.accountName || t.paymentMethod) && <span>{t.cardName ?? t.accountName ?? PAYMENT_LABELS[t.paymentMethod!]}</span>}
                   {t.notes && <span>{t.notes}</span>}
                 </span>
               </span>

@@ -32,6 +32,11 @@ export function createApp(pool: Pool, repo: Repository) {
       res.status(503).json({ ok: false, database: 'indisponível' });
     }
   });
+  // Dados financeiros nunca ficam em cache no navegador.
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.get('/api/session', (req, res) => res.json({ required: authRequired(), authenticated: isAuthenticated(req) }));
   app.post('/api/login', login);
   app.post('/api/logout', logout);

@@ -418,12 +418,14 @@ export function createRepository(pool: Pool) {
     },
 
     /** Lança no mês as contas fixas que ainda não foram lançadas (todas ou só as indicadas). */
-    async launchRecurring(month: string, ids?: number[], accountId: number | null = null) {
+    /** paidOn: data em que foi paga de verdade ("Paguei" antes do vencimento entra com a data de hoje). */
+    async launchRecurring(month: string, ids?: number[], accountId: number | null = null, paidOn?: string) {
       const pending = (await this.listRecurring(month)).filter((r) => !r.launched && (!ids || ids.includes(r.id)));
       const [y, m] = month.split('-').map(Number);
       const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
       for (const r of pending) {
-        const date = `${month}-${String(Math.min(r.dayOfMonth, last)).padStart(2, '0')}`;
+        const due = `${month}-${String(Math.min(r.dayOfMonth, last)).padStart(2, '0')}`;
+        const date = paidOn && paidOn < due ? paidOn : due;
         await pool.query(
           'INSERT INTO transactions (description, amount, type, category_id, date, recurring_id, account_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
           [r.description, r.amount, r.type, r.categoryId, date, r.id, accountId],

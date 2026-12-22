@@ -1,18 +1,14 @@
 import type { ReactNode } from 'react';
-import { IconCard, IconChart, IconHome, IconLayers, IconList, IconRepeat, IconSettings, IconTarget, IconTrash } from './Icons';
+import { IconChart, IconHome, IconList, IconPlus, IconSettings, IconTarget } from './Icons';
 
-export type Page = 'overview' | 'transactions' | 'recurring' | 'installments' | 'cards' | 'goals' | 'reports' | 'trash' | 'settings';
+export type Page = 'home' | 'transactions' | 'planning' | 'reports' | 'settings';
 
 export const PAGES: { id: Page; label: string; icon: ReactNode; key: string }[] = [
-  { id: 'overview', label: 'Visão geral', icon: <IconHome />, key: '1' },
+  { id: 'home', label: 'Início', icon: <IconHome />, key: '1' },
   { id: 'transactions', label: 'Lançamentos', icon: <IconList />, key: '2' },
-  { id: 'recurring', label: 'Contas fixas', icon: <IconRepeat />, key: '3' },
-  { id: 'installments', label: 'Parcelas', icon: <IconLayers />, key: '4' },
-  { id: 'cards', label: 'Cartões', icon: <IconCard />, key: '5' },
-  { id: 'goals', label: 'Metas', icon: <IconTarget />, key: '6' },
-  { id: 'reports', label: 'Relatórios', icon: <IconChart />, key: '7' },
-  { id: 'trash', label: 'Lixeira', icon: <IconTrash />, key: '8' },
-  { id: 'settings', label: 'Ajustes', icon: <IconSettings />, key: '9' },
+  { id: 'planning', label: 'Planejamento', icon: <IconTarget />, key: '3' },
+  { id: 'reports', label: 'Relatórios', icon: <IconChart />, key: '4' },
+  { id: 'settings', label: 'Ajustes', icon: <IconSettings />, key: '5' },
 ];
 
 interface Props {
@@ -20,57 +16,77 @@ interface Props {
   onPage: (p: Page) => void;
   collapsed: boolean;
   onToggle: () => void;
-  mobileOpen: boolean;
-  onCloseMobile: () => void;
   badges: Partial<Record<Page, number>>;
 }
 
-/** Menu lateral que recolhe para só os ícones (preferência salva no navegador). No celular vira gaveta. */
-export function Sidebar({ page, onPage, collapsed, onToggle, mobileOpen, onCloseMobile, badges }: Props) {
+function NavItem({ p, active, onPage, badge, i }: { p: (typeof PAGES)[number]; active: boolean; onPage: (p: Page) => void; badge?: number; i: number }) {
   return (
-    <>
-      <div className={`sidebar__backdrop ${mobileOpen ? 'is-open' : ''}`} onClick={onCloseMobile} aria-hidden />
-      <aside className={`sidebar ${collapsed ? 'is-collapsed' : ''} ${mobileOpen ? 'is-mobile-open' : ''}`} aria-label="Menu">
-        <div className="sidebar__top">
-          <div className="brand">
-            <span className="brand__mark" aria-hidden />
-            <div className="brand__text sidebar__label">
-              <h1>
-                financas<span className="accent">.</span>pessoais
-              </h1>
-              <span className="brand__meta">
-                <span className="brand__meta-dot" /> uso pessoal
-              </span>
-            </div>
-          </div>
+    <button
+      className={`sidebar__item ${active ? 'is-active' : ''}`}
+      onClick={() => onPage(p.id)}
+      aria-current={active ? 'page' : undefined}
+      title={`${p.label} (${p.key})`}
+      style={{ ['--i' as string]: i }}
+    >
+      <span className="sidebar__icon">{p.icon}</span>
+      <span className="sidebar__label">{p.label}</span>
+      {badge ? <span className="sidebar__badge">{badge}</span> : null}
+      <span className="sidebar__tip" aria-hidden>
+        {p.label}
+      </span>
+    </button>
+  );
+}
+
+/** Menu lateral (computador): 4 páginas e Ajustes embaixo. Recolhe para só os ícones. */
+export function Sidebar({ page, onPage, collapsed, onToggle, badges }: Props) {
+  const main = PAGES.filter((p) => p.id !== 'settings');
+  const settings = PAGES.find((p) => p.id === 'settings')!;
+  return (
+    <aside className={`sidebar ${collapsed ? 'is-collapsed' : ''}`} aria-label="Menu">
+      <div className="sidebar__top">
+        <div className="brand">
+          <span className="brand__mark" aria-hidden />
+          <span className="brand__name sidebar__label">
+            financas<span className="accent">.</span>pessoais
+          </span>
         </div>
-        <nav className="sidebar__nav">
-          {PAGES.map((p, i) => (
-            <button
-              key={p.id}
-              className={`sidebar__item ${page === p.id ? 'is-active' : ''}`}
-              onClick={() => {
-                onPage(p.id);
-                onCloseMobile();
-              }}
-              title={collapsed ? `${p.label} (${p.key})` : `Atalho: ${p.key}`}
-              aria-current={page === p.id ? 'page' : undefined}
-              style={{ ['--i' as string]: i }}
-            >
-              <span className="sidebar__icon">{p.icon}</span>
-              <span className="sidebar__label">{p.label}</span>
-              <span className="sidebar__tip" aria-hidden>{p.label}</span>
-              {badges[p.id] ? <span className="sidebar__badge">{badges[p.id]}</span> : null}
-            </button>
-          ))}
-        </nav>
+      </div>
+      <nav className="sidebar__nav">
+        {main.map((p, i) => (
+          <NavItem key={p.id} p={p} i={i} active={page === p.id} onPage={onPage} badge={badges[p.id]} />
+        ))}
+      </nav>
+      <div className="sidebar__bottom">
+        <NavItem p={settings} i={main.length} active={page === 'settings'} onPage={onPage} />
         <button className="sidebar__toggle" onClick={onToggle} aria-label={collapsed ? 'Abrir menu' : 'Recolher menu'} title={collapsed ? 'Abrir menu' : 'Recolher menu'}>
           <svg className="sidebar__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M15 6l-6 6 6 6" />
           </svg>
-          <span className="sidebar__label">Recolher menu</span>
+          <span className="sidebar__label">Recolher</span>
         </button>
-      </aside>
-    </>
+      </div>
+    </aside>
+  );
+}
+
+/** Barra fixa embaixo (celular), com o botão de lançar no meio. */
+export function BottomNav({ page, onPage, onAdd, badges }: { page: Page; onPage: (p: Page) => void; onAdd: () => void; badges: Partial<Record<Page, number>> }) {
+  const items = PAGES.filter((p) => p.id !== 'settings');
+  const render = (p: (typeof PAGES)[number]) => (
+    <button key={p.id} className={`bottomnav__item ${page === p.id ? 'is-active' : ''}`} onClick={() => onPage(p.id)} aria-current={page === p.id ? 'page' : undefined}>
+      {p.icon}
+      <span>{p.label}</span>
+      {badges[p.id] ? <i className="bottomnav__badge">{badges[p.id]}</i> : null}
+    </button>
+  );
+  return (
+    <nav className="bottomnav" aria-label="Menu">
+      {items.slice(0, 2).map(render)}
+      <button className="bottomnav__add" onClick={onAdd} aria-label="Novo lançamento">
+        <IconPlus />
+      </button>
+      {items.slice(2).map(render)}
+    </nav>
   );
 }

@@ -2,12 +2,21 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import { BankImport } from '../components/BankImport';
 import { useToast } from '../components/Toast';
-import type { Category } from '../types';
+import type { Account, Category } from '../types';
+import { AccountsManager } from '../components/AccountsManager';
+import { CategoryManager } from '../components/CategoryManager';
+import { Tabs, useTab } from '../components/Tabs';
+import { TrashPage } from './TrashPage';
+
+const TABS = ['accounts', 'categories', 'import', 'trash', 'general'] as const;
+type Tab = (typeof TABS)[number];
 
 export type ThemePref = 'system' | 'dark' | 'light';
 
 interface Props {
   categories: Category[];
+  accounts: Account[];
+  version: number;
   theme: ThemePref;
   onTheme: (t: ThemePref) => void;
   authRequired: boolean;
@@ -15,7 +24,8 @@ interface Props {
   onChange: () => void;
 }
 
-export function SettingsPage({ categories, theme, onTheme, authRequired, onLogout, onChange }: Props) {
+export function SettingsPage({ categories, accounts, version, theme, onTheme, authRequired, onLogout, onChange }: Props) {
+  const [tab, setTab] = useTab<Tab>('settings', 'accounts', TABS);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
@@ -57,13 +67,36 @@ export function SettingsPage({ categories, theme, onTheme, authRequired, onLogou
 
   return (
     <div className="page settings">
-      <section className="card settings__block">
-        <h3>Importar extrato do banco</h3>
-        <BankImport categories={categories} onDone={onChange} />
-      </section>
-
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'accounts', label: 'Contas' },
+          { id: 'categories', label: 'Categorias' },
+          { id: 'import', label: 'Importar extrato' },
+          { id: 'trash', label: 'Lixeira' },
+          { id: 'general', label: 'Geral' },
+        ]}
+      />
+      {tab === 'accounts' && (
+        <section className="panel">
+          <AccountsManager accounts={accounts} onChange={onChange} />
+        </section>
+      )}
+      {tab === 'categories' && (
+        <section className="panel">
+          <CategoryManager categories={categories} onChange={onChange} />
+        </section>
+      )}
+      {tab === 'import' && (
+        <section className="panel">
+          <BankImport categories={categories} accounts={accounts} onDone={onChange} />
+        </section>
+      )}
+      {tab === 'trash' && <TrashPage version={version} onChange={onChange} />}
+      {tab === 'general' && (
       <div className="grid-2 grid-2--even">
-        <section className="card settings__block">
+        <section className="panel settings__block">
           <h3>Backup</h3>
           <p className="muted small">Um arquivo .json com tudo: lançamentos, categorias, cartões, metas e contas fixas. Os comprovantes (fotos) não entram.</p>
           <div className="settings__row">
@@ -75,7 +108,7 @@ export function SettingsPage({ categories, theme, onTheme, authRequired, onLogou
           </div>
         </section>
 
-        <section className="card settings__block">
+        <section className="panel settings__block">
           <h3>Aparência</h3>
           <p className="muted small">"Automático" segue o tema do sistema (claro de dia, escuro à noite, se o seu sistema fizer isso).</p>
           <div className="tabs" role="radiogroup" aria-label="Tema">
@@ -87,7 +120,7 @@ export function SettingsPage({ categories, theme, onTheme, authRequired, onLogou
           </div>
         </section>
 
-        <section className="card settings__block">
+        <section className="panel settings__block">
           <h3>Dados de exemplo</h3>
           <p className="muted small">Carrega 12 meses de lançamentos fictícios para testar o painel. Substitui os dados atuais.</p>
           <div className="settings__row">
@@ -98,7 +131,7 @@ export function SettingsPage({ categories, theme, onTheme, authRequired, onLogou
           </div>
         </section>
 
-        <section className="card settings__block">
+        <section className="panel settings__block">
           <h3>Acesso</h3>
           {authRequired ? (
             <>
@@ -115,6 +148,7 @@ export function SettingsPage({ categories, theme, onTheme, authRequired, onLogou
           </p>
         </section>
       </div>
+      )}
     </div>
   );
 }

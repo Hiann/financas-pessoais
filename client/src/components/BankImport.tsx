@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from 'react';
 import { api } from '../api/client';
-import type { Category, Suggestion } from '../types';
+import type { Account, Category, Suggestion } from '../types';
 import { parseBankCsv, type BankRow } from '../utils/bankCsv';
 import { dateLabel, money } from '../utils/format';
 import { IconUpload } from './Icons';
@@ -12,7 +12,8 @@ interface Row extends BankRow {
 }
 
 /** Arraste o CSV do banco, confira as categorias sugeridas e importe tudo de uma vez. */
-export function BankImport({ categories, onDone }: { categories: Category[]; onDone: () => void }) {
+export function BankImport({ categories, accounts = [], onDone }: { categories: Category[]; accounts?: Account[]; onDone: () => void }) {
+  const [accountId, setAccountId] = useState<number | ''>(accounts.find((a) => a.kind === 'conta')?.id ?? '');
   const toast = useToast();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [bank, setBank] = useState('');
@@ -63,7 +64,7 @@ export function BankImport({ categories, onDone }: { categories: Category[]; onD
     if (chosen.some((r) => !r.categoryId)) return setError('Escolha a categoria de todas as linhas marcadas');
     setBusy(true);
     try {
-      const { created } = await api.bulk(chosen.map((r) => ({ description: r.description, amount: r.amount, categoryId: Number(r.categoryId), date: r.date, notes: `Importado (${bank})` })));
+      const { created } = await api.bulk(chosen.map((r) => ({ description: r.description, amount: r.amount, categoryId: Number(r.categoryId), date: r.date, notes: `Importado (${bank})` })), accountId || null);
       toast(`${created} lançamentos importados`);
       setRows(null);
       onDone();
@@ -109,6 +110,17 @@ export function BankImport({ categories, onDone }: { categories: Category[]; onD
           </div>
         ))}
       </div>
+      {accounts.length > 0 && (
+        <label className="field">
+          <span>Esses lançamentos são de qual conta?</span>
+          <select value={accountId} onChange={(e) => setAccountId(e.target.value ? Number(e.target.value) : '')}>
+            <option value="">Nenhuma (não mexe no saldo)</option>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>{a.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
       {error && <p className="form__error">{error}</p>}
       <div className="form__actions">
         <button className="btn btn--ghost" onClick={() => setRows(null)}>Escolher outro arquivo</button>

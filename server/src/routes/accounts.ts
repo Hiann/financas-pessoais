@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { Accounts } from '../db/accounts.ts';
+import { todayIso, type Accounts } from '../db/accounts.ts';
 import type { Repository } from '../db/repository.ts';
 import { firstError, monthSchema } from './validation.ts';
 
@@ -57,7 +57,7 @@ export function accountsRouter(accounts: Accounts, repo: Repository) {
   router.post('/recurring/:id/pay', async (req, res) => {
     const parsed = paySchema.safeParse(req.body);
     if (!parsed.success) return void res.status(400).json({ error: firstError(parsed.error) });
-    res.json(await repo.launchRecurring(parsed.data.month, [Number(req.params.id)], parsed.data.accountId));
+    res.json(await repo.launchRecurring(parsed.data.month, [Number(req.params.id)], parsed.data.accountId, todayIso()));
   });
 
   return router;

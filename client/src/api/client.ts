@@ -1,4 +1,4 @@
-import type { BulkItem, Card, CardInput, Goal, GoalInput, Suggestion, TrashItem, Category, CategoryInput, DayTotal, RecurringBill, RecurringInput, Filters, InstallmentsOverview, PurchaseInput, MonthSummary, MonthTotals, Transaction, TransactionInput, TransactionPage } from '../types';
+import type { Account, AccountInput, UpcomingItem, BulkItem, Card, CardInput, Goal, GoalInput, Suggestion, TrashItem, Category, CategoryInput, DayTotal, RecurringBill, RecurringInput, Filters, InstallmentsOverview, PurchaseInput, MonthSummary, MonthTotals, Transaction, TransactionInput, TransactionPage } from '../types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
@@ -42,8 +42,17 @@ export const api = {
   receiptUrl: (id: number) => `/api/transactions/${id}/receipt`,
   uploadReceipt: (id: number, data: { name: string; mime: string; data: string }) => request<unknown>(`/transactions/${id}/receipt`, json('PUT', data)),
   deleteReceipt: (id: number) => request<void>(`/transactions/${id}/receipt`, { method: 'DELETE' }),
-  bulk: (items: BulkItem[]) => request<{ created: number }>('/transactions/bulk', json('POST', { items })),
+  bulk: (items: BulkItem[], accountId: number | null = null) => request<{ created: number }>('/transactions/bulk', json('POST', { items, accountId })),
   suggest: (q: string) => request<Suggestion[]>(`/suggest?q=${encodeURIComponent(q)}`),
+
+  accounts: () => request<Account[]>('/accounts'),
+  saveAccount: (id: number | null, data: AccountInput) => request<{ id: number }>(id ? `/accounts/${id}` : '/accounts', json(id ? 'PUT' : 'POST', data)),
+  deleteAccount: (id: number) => request<void>(`/accounts/${id}`, { method: 'DELETE' }),
+  adjustAccount: (id: number, balance: number) => request<{ diff: number }>(`/accounts/${id}/adjust`, json('POST', { balance })),
+  upcoming: (days = 7) => request<UpcomingItem[]>(`/upcoming?days=${days}`),
+  payInvoice: (cardId: number, month: string, accountId: number | null) => request<{ amount: number }>(`/cards/${cardId}/pay`, json('POST', { month, accountId })),
+  unpayInvoice: (cardId: number, month: string) => request<void>(`/cards/${cardId}/pay?month=${month}`, { method: 'DELETE' }),
+  payRecurring: (id: number, month: string, accountId: number | null) => request<{ launched: number }>(`/recurring/${id}/pay`, json('POST', { month, accountId })),
 
   cards: (month: string) => request<Card[]>(`/cards?month=${month}`),
   saveCard: (id: number | null, data: CardInput) => request<{ id: number }>(id ? `/cards/${id}` : '/cards', json(id ? 'PUT' : 'POST', data)),
