@@ -26,12 +26,7 @@ export function Login({ onDone }: { onDone: () => void }) {
     <div className="login">
       <form className="login__box card" onSubmit={submit}>
         <Logo />
-        <div className="brand" hidden>
-          <div className="brand__text">
-            <h1>financas<span className="accent">.</span>pessoais</h1>
-            <span className="brand__meta">acesso protegido</span>
-          </div>
-        </div>
+        <p className="login__hint">Acesso protegido. Digite sua senha para entrar.</p>
         <label className="field">
           <span>Senha</span>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus required autoComplete="current-password" />
