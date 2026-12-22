@@ -316,3 +316,27 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .report-summary { grid-template-columns: 1fr 1.4fr; }
 .report-summary .donut { grid-template-columns: 1fr; justify-items: center; gap: 18px; }
 .report-summary .donut__legend { width: 100%; }
+
+/* Logo */
+.logo { display: inline-flex; align-items: center; gap: 11px; min-width: 0; }
+.logo__mark { flex-shrink: 0; filter: drop-shadow(0 4px 12px rgba(var(--accent-rgb), 0.35)); transition: transform 0.3s var(--ease); }
+.logo:hover .logo__mark { transform: rotate(-6deg) scale(1.05); }
+.logo__text { display: grid; line-height: 1.1; white-space: nowrap; }
+.logo__text strong { font: 700 16px var(--sans); color: var(--text-1); letter-spacing: -0.02em; }
+.logo__text small { font: 500 12px var(--sans); color: var(--text-3); }
+.sidebar__top { padding: 0 19px; }
+.sidebar.is-collapsed .sidebar__top { padding: 0 19px; }
+.topbar__logo { display: none; }
+.login__box .logo { margin-bottom: 4px; }
+@media (max-width: 960px) {
+  .topbar__logo.only-mobile { display: inline-flex !important; margin-right: 10px; }
+}
+
+/* Legenda do gráfico de rosca: nome inteiro, valor à direita */
+.donut__legend button { grid-template-columns: 10px minmax(0, 1fr) auto auto; gap: 8px; }
+.donut__name { min-width: 0; color: var(--text-1); }
+@media (max-width: 960px) {
+  .report-summary { grid-template-columns: 1fr; }
+  .footer > :first-child { display: none; }
+  .footer { justify-content: center; }
+}

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/client';
+import { Logo } from './Logo';
 
 export function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
@@ -24,8 +25,8 @@ export function Login({ onDone }: { onDone: () => void }) {
   return (
     <div className="login">
       <form className="login__box card" onSubmit={submit}>
-        <div className="brand">
-          <span className="brand__mark" aria-hidden />
+        <Logo />
+        <div className="brand" hidden>
           <div className="brand__text">
             <h1>financas<span className="accent">.</span>pessoais</h1>
             <span className="brand__meta">acesso protegido</span>

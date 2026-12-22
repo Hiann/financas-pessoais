@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Logo } from './Logo';
 import { IconChart, IconHome, IconList, IconPlus, IconSettings, IconTarget } from './Icons';
 
 export type Page = 'home' | 'transactions' | 'planning' | 'reports' | 'settings';
@@ -45,12 +46,7 @@ export function Sidebar({ page, onPage, collapsed, onToggle, badges }: Props) {
   return (
     <aside className={`sidebar ${collapsed ? 'is-collapsed' : ''}`} aria-label="Menu">
       <div className="sidebar__top">
-        <div className="brand">
-          <span className="brand__mark" aria-hidden />
-          <span className="brand__name sidebar__label">
-            financas<span className="accent">.</span>pessoais
-          </span>
-        </div>
+        <Logo hideTextClass="sidebar__label" />
       </div>
       <nav className="sidebar__nav">
         {main.map((p, i) => (

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api/client';
-import { IconEye, IconEyeOff, IconPlus, IconSettings } from './components/Icons';
+import { IconEye, IconEyeOff, IconMoon, IconPlus, IconSettings, IconSun } from './components/Icons';
+import { LogoMark } from './components/Logo';
 import { Login } from './components/Login';
 import { Modal } from './components/Modal';
 import { MonthPicker } from './components/MonthPicker';
@@ -153,6 +154,7 @@ function Dashboard({ authRequired, onLogout }: { authRequired: boolean; onLogout
   }
 
   const current = PAGES.find((p) => p.id === page)!;
+  const isLight = theme === 'light' || (theme === 'system' && media.matches);
   const empty = summary !== null && monthly.length > 0 && monthly.every((m) => m.income === 0 && m.expense === 0) && accounts.length === 0;
   const lateOrToday = (upcoming ?? []).length;
   const badges = { home: lateOrToday || undefined };
@@ -172,11 +174,22 @@ function Dashboard({ authRequired, onLogout }: { authRequired: boolean; onLogout
 
       <div className="app__main">
         <header className="topbar">
+          <span className="topbar__logo only-mobile">
+            <LogoMark size={28} />
+          </span>
           <h1 className="topbar__title">{current.label}</h1>
           <MonthPicker month={month} onChange={changeMonth} open={calendarOpen} onOpenChange={setCalendarOpen} onPickDay={showDay} />
           <div className="topbar__right">
             <button className="icon-btn icon-btn--soft" onClick={togglePrivacy} title={privacy ? 'Mostrar valores (P)' : 'Esconder valores (P)'} aria-pressed={privacy}>
               {privacy ? <IconEyeOff /> : <IconEye />}
+            </button>
+            <button
+              className="icon-btn icon-btn--soft"
+              onClick={() => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light')}
+              title={isLight ? 'Usar tema escuro' : 'Usar tema claro'}
+              aria-label={isLight ? 'Usar tema escuro' : 'Usar tema claro'}
+            >
+              {isLight ? <IconMoon /> : <IconSun />}
             </button>
             <button className="icon-btn icon-btn--soft only-mobile" onClick={() => setPage('settings')} aria-label="Ajustes">
               <IconSettings />
