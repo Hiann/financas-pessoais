@@ -13,8 +13,8 @@ export const config = {
   db: {
     // Ex.: postgres://usuario:senha@localhost:5433/financas
     url: process.env.DATABASE_URL ?? 'postgres://financas:financas123@localhost:5433/financas',
-    // Bancos na nuvem (Prisma Postgres, Neon...) pedem TLS; o Postgres local do Docker não.
-    ssl: process.env.DATABASE_SSL === 'true' || /sslmode=require/.test(process.env.DATABASE_URL ?? ''),
+    // Bancos na nuvem (Prisma Postgres, Neon...) pedem TLS; o Postgres local (Docker, CI) não.
+    ssl: process.env.DATABASE_SSL ? process.env.DATABASE_SSL === 'true' : !/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? '@localhost:'),
     max: num('DB_POOL_MAX', 5),
   },
 };
