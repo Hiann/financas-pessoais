@@ -11,6 +11,7 @@ export async function testPool(): Promise<Pool> {
   await pool.query('DELETE FROM trash');
   await pool.query('DELETE FROM goals');
   await pool.query('DELETE FROM cards');
+  await pool.query('DELETE FROM accounts');
   await pool.query('DELETE FROM budgets');
   await pool.query("DELETE FROM categories WHERE name LIKE 'Teste%'");
   return pool;

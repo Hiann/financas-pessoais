@@ -18,6 +18,7 @@ export interface TransactionInput {
   notes?: string | null;
   paymentMethod?: PaymentMethod | null;
   cardId?: number | null;
+  accountId?: number | null;
 }
 
 export type PaymentMethod = 'pix' | 'debito' | 'credito' | 'dinheiro' | 'boleto';
@@ -88,11 +89,13 @@ const TRANSACTION_SELECT = `
          c.name AS categoryName, c.color AS categoryColor, t.date, t.notes,
          t.purchase_id AS purchaseId, t.installment_number AS installmentNumber, p.installments AS installmentTotal,
          t.payment_method AS paymentMethod, t.card_id AS cardId, k.name AS cardName,
-         t.recurring_id AS recurringId, t.receipt_name AS receiptName
+         t.recurring_id AS recurringId, t.receipt_name AS receiptName,
+         t.account_id AS accountId, a.name AS accountName
   FROM transactions t
   JOIN categories c ON c.id = t.category_id
   LEFT JOIN purchases p ON p.id = t.purchase_id
-  LEFT JOIN cards k ON k.id = t.card_id`;
+  LEFT JOIN cards k ON k.id = t.card_id
+  LEFT JOIN accounts a ON a.id = t.account_id`;
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -120,10 +123,11 @@ export function createRepository(pool: Pool) {
   }
 
   /** Cartão só faz sentido no crédito; escolher um cartão já marca a forma como crédito. */
-  function payment(input: { paymentMethod?: PaymentMethod | null; cardId?: number | null }) {
+  /** Forma de pagamento, cartão e conta. No crédito o dinheiro sai da conta só quando a fatura é paga. */
+  function payment(input: { paymentMethod?: PaymentMethod | null; cardId?: number | null; accountId?: number | null }) {
     const cardId = input.cardId ?? null;
     const method = cardId ? 'credito' : (input.paymentMethod ?? null);
-    return [method, method === 'credito' ? cardId : null] as const;
+    return [method, method === 'credito' ? cardId : null, method === 'credito' ? null : (input.accountId ?? null)] as const;
   }
 
   async function monthTotals(month: string) {
@@ -253,7 +257,7 @@ export function createRepository(pool: Pool) {
     async createTransaction(input: TransactionInput): Promise<Transaction> {
       const type = await typeOfCategory(input.categoryId);
       const [result] = await pool.query<ResultSetHeader>(
-        'INSERT INTO transactions (description, amount, type, category_id, date, notes, payment_method, card_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO transactions (description, amount, type, category_id, date, notes, payment_method, card_id, account_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [input.description, input.amount, type, input.categoryId, input.date, input.notes ?? null, ...payment(input)],
       );
       return (await getTransaction(result.insertId))!;
@@ -263,7 +267,7 @@ export function createRepository(pool: Pool) {
       if (!(await getTransaction(id))) return null;
       const type = await typeOfCategory(input.categoryId);
       await pool.query(
-        'UPDATE transactions SET description = ?, amount = ?, type = ?, category_id = ?, date = ?, notes = ?, payment_method = ?, card_id = ? WHERE id = ?',
+        'UPDATE transactions SET description = ?, amount = ?, type = ?, category_id = ?, date = ?, notes = ?, payment_method = ?, card_id = ?, account_id = ? WHERE id = ?',
         [input.description, input.amount, type, input.categoryId, input.date, input.notes ?? null, ...payment(input), id],
       );
       return getTransaction(id);
@@ -414,15 +418,15 @@ export function createRepository(pool: Pool) {
     },
 
     /** Lança no mês as contas fixas que ainda não foram lançadas (todas ou só as indicadas). */
-    async launchRecurring(month: string, ids?: number[]) {
+    async launchRecurring(month: string, ids?: number[], accountId: number | null = null) {
       const pending = (await this.listRecurring(month)).filter((r) => !r.launched && (!ids || ids.includes(r.id)));
       const [y, m] = month.split('-').map(Number);
       const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
       for (const r of pending) {
         const date = `${month}-${String(Math.min(r.dayOfMonth, last)).padStart(2, '0')}`;
         await pool.query(
-          'INSERT INTO transactions (description, amount, type, category_id, date, recurring_id) VALUES (?, ?, ?, ?, ?, ?)',
-          [r.description, r.amount, r.type, r.categoryId, date, r.id],
+          'INSERT INTO transactions (description, amount, type, category_id, date, recurring_id, account_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [r.description, r.amount, r.type, r.categoryId, date, r.id, accountId],
         );
       }
       return { launched: pending.length };

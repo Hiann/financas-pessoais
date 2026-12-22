@@ -18,7 +18,7 @@ before(async () => {
 });
 after(() => pool.end());
 beforeEach(async () => {
-  for (const t of ['transactions', 'purchases', 'recurring_bills', 'trash', 'goals', 'cards']) await pool.query(`DELETE FROM ${t}`);
+  for (const t of ['transactions', 'purchases', 'recurring_bills', 'trash', 'goals', 'cards', 'accounts']) await pool.query(`DELETE FROM ${t}`);
 });
 
 describe('lixeira', () => {

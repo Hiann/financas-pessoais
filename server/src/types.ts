@@ -26,6 +26,8 @@ export interface Transaction {
   cardName: string | null;
   recurringId: number | null;
   receiptName: string | null;
+  accountId: number | null;
+  accountName: string | null;
 }
 
 export interface CategoryTotal {

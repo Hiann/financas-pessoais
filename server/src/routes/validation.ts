@@ -34,6 +34,7 @@ export const transactionSchema = z.object({
     .transform((s) => s || null),
   paymentMethod: z.enum(['pix', 'debito', 'credito', 'dinheiro', 'boleto']).nullish().transform((v) => v ?? null),
   cardId: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
+  accountId: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
 });
 
 export const purchaseSchema = z.object({
@@ -61,6 +62,7 @@ export const transactionFilterSchema = z.object({
   from: dateSchema.optional(),
   to: dateSchema.optional(),
   cardId: z.coerce.number().int().positive().optional(),
+  accountId: z.coerce.number().int().positive().optional(),
   type: z.enum(['income', 'expense']).optional(),
   categoryId: z.coerce.number().int().positive().optional(),
   q: z.string().trim().max(100).optional(),
@@ -115,6 +117,7 @@ export const bulkSchema = z.object({
     )
     .min(1, 'Nenhum lançamento para importar')
     .max(2000, 'No máximo 2000 lançamentos por vez'),
+  accountId: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
 });
 
 const MIME_OK = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];

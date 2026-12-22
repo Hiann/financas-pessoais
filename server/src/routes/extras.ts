@@ -86,7 +86,7 @@ export function extrasRouter(extras: Extras, pool: Pool) {
   router.post('/transactions/bulk', big, async (req, res) => {
     const parsed = bulkSchema.safeParse(req.body);
     if (!parsed.success) return void res.status(400).json({ error: firstError(parsed.error) });
-    res.status(201).json({ created: await extras.bulkInsert(parsed.data.items) });
+    res.status(201).json({ created: await extras.bulkInsert(parsed.data.items, parsed.data.accountId) });
   });
 
   // Comprovantes

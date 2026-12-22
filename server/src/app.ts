@@ -10,6 +10,8 @@ import { transactionsRouter } from './routes/transactions.ts';
 import { summaryRouter } from './routes/summary.ts';
 import { recurringRouter } from './routes/recurring.ts';
 import { extrasRouter } from './routes/extras.ts';
+import { accountsRouter } from './routes/accounts.ts';
+import { createAccounts } from './db/accounts.ts';
 import { createExtras, ExtrasError } from './db/extras.ts';
 import { authRequired, isAuthenticated, login, logout, requireAuth } from './auth.ts';
 
@@ -36,6 +38,7 @@ export function createApp(pool: Pool, repo: Repository) {
   app.use('/api', requireAuth);
 
   // Rotas de extras antes das de lançamentos: /transactions/bulk e /transactions/:id/receipt.
+  app.use('/api', accountsRouter(createAccounts(pool), repo));
   app.use('/api', extrasRouter(createExtras(pool), pool));
   app.use('/api/categories', categoriesRouter(repo));
   app.use('/api/transactions', transactionsRouter(repo));

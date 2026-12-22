@@ -1,0 +1,68 @@
+import { after, before, beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Pool } from '../src/db/connection.ts';
+import { createRepository, type Repository } from '../src/db/repository.ts';
+import { createAccounts, todayIso, type Accounts } from '../src/db/accounts.ts';
+import { createExtras } from '../src/db/extras.ts';
+import { addMonths } from '../src/utils/month.ts';
+import { testPool } from './helpers.ts';
+
+let pool: Pool;
+let repo: Repository;
+let accounts: Accounts;
+let lazer: number;
+let salario: number;
+
+before(async () => {
+  pool = await testPool();
+  repo = createRepository(pool);
+  accounts = createAccounts(pool);
+  const cats = await repo.listCategories();
+  lazer = cats.find((c) => c.name === 'Lazer')!.id;
+  salario = cats.find((c) => c.name === 'Salário')!.id;
+});
+after(() => pool.end());
+beforeEach(async () => {
+  for (const t of ['transactions', 'purchases', 'recurring_bills', 'trash', 'cards', 'accounts']) await pool.query(`DELETE FROM ${t}`);
+});
+
+const today = todayIso();
+
+describe('contas com saldo', () => {
+  it('soma entradas e saídas até hoje; crédito só sai quando paga a fatura', async () => {
+    const acc = await accounts.saveAccount(null, { name: 'Banco', kind: 'conta', color: '#123456', initialBalance: 1000 });
+    await repo.createTransaction({ description: 'Salário', amount: 500, categoryId: salario, date: today, accountId: acc });
+    await repo.createTransaction({ description: 'Cinema', amount: 60, categoryId: lazer, date: today, accountId: acc });
+    await repo.createTransaction({ description: 'Futuro', amount: 100, categoryId: lazer, date: '2099-01-01', accountId: acc });
+    const extras = createExtras(pool);
+    const card = await extras.saveCard(null, { name: 'Cartão', closingDay: 3, dueDay: 10, color: '#123456', creditLimit: null });
+    // No crédito a conta é ignorada, mesmo se vier preenchida.
+    const t = await repo.createTransaction({ description: 'Show', amount: 200, categoryId: lazer, date: today, cardId: card, accountId: acc });
+    assert.equal(t.accountId, null);
+    assert.equal((await accounts.listAccounts())[0].balance, 1440);
+
+    const month = Number(today.slice(8)) <= 3 ? today.slice(0, 7) : addMonths(today.slice(0, 7), 1);
+    await accounts.payInvoice(card, month, acc);
+    assert.equal((await accounts.listAccounts())[0].balance, 1240);
+    const [c] = await extras.listCards(month);
+    assert.equal(c.invoice.status, 'paga');
+  });
+
+  it('ajusta o saldo para bater com o banco', async () => {
+    const acc = await accounts.saveAccount(null, { name: 'Banco', kind: 'conta', color: '#123456', initialBalance: 0 });
+    await repo.createTransaction({ description: 'Cinema', amount: 60, categoryId: lazer, date: today, accountId: acc });
+    await accounts.adjustBalance(acc, 940);
+    assert.equal((await accounts.listAccounts())[0].balance, 940);
+  });
+});
+
+describe('a pagar', () => {
+  it('mostra a conta fixa até ser paga', async () => {
+    const day = Number(today.slice(8));
+    const r = await repo.createRecurring({ description: 'Internet', amount: 99.9, categoryId: lazer, dayOfMonth: day });
+    const list = await accounts.upcoming(7);
+    assert.ok(list.some((i) => i.kind === 'recurring' && i.id === r.id));
+    await repo.launchRecurring(today.slice(0, 7), [r.id], null);
+    assert.ok(!(await accounts.upcoming(7)).some((i) => i.kind === 'recurring' && i.id === r.id));
+  });
+});

@@ -1,10 +1,11 @@
 import type { ResultSetHeader } from 'mysql2';
 import type { Pool } from './connection.ts';
 import { createRepository } from './repository.ts';
+import { createAccounts } from './accounts.ts';
 import { addMonths, currentMonth } from '../utils/month.ts';
 import { removeReceipt } from '../utils/receipts.ts';
 
-const DATA_TABLES = ['trash', 'goal_deposits', 'goals', 'budgets', 'transactions', 'purchases', 'recurring_bills', 'cards'];
+const DATA_TABLES = ['invoice_payments', 'trash', 'goal_deposits', 'goals', 'budgets', 'transactions', 'purchases', 'recurring_bills', 'cards', 'accounts'];
 
 /** Apaga lançamentos, parcelas, contas fixas, limites, cartões, metas e a lixeira. As categorias ficam. */
 export async function clearData(pool: Pool) {
@@ -15,6 +16,7 @@ export async function clearData(pool: Pool) {
 
 /** Troca os dados atuais por 12 meses de exemplo. Devolve quantos lançamentos foram criados. */
 export async function loadDemo(pool: Pool): Promise<number> {
+  const accounts = createAccounts(pool);
   await clearData(pool);
   const repo = createRepository(pool);
   const categories = await repo.listCategories();
@@ -126,5 +128,23 @@ export async function loadDemo(pool: Pool): Promise<number> {
   await pool.query("UPDATE transactions SET payment_method = 'credito', card_id = ? WHERE description IN ('Restaurante', 'Cinema', 'Show', 'Delivery', 'Supermercado') AND card_id IS NULL", [card.insertId]);
   await pool.query("UPDATE transactions SET payment_method = 'boleto' WHERE description IN ('Aluguel', 'Condomínio', 'Energia elétrica')");
   await pool.query("UPDATE transactions SET payment_method = 'pix' WHERE payment_method IS NULL AND type = 'expense'");
+
+  // Contas com saldo: quase tudo passa pelo Nubank; um pouco em dinheiro.
+  const [nubank] = await pool.query<ResultSetHeader>("INSERT INTO accounts (name, kind, color, initial_balance) VALUES ('Nubank', 'conta', '#8b5cf6', 1800)");
+  const [carteira] = await pool.query<ResultSetHeader>("INSERT INTO accounts (name, kind, color, initial_balance) VALUES ('Carteira', 'dinheiro', '#22c55e', 120)");
+  await pool.query("INSERT INTO accounts (name, kind, color, initial_balance) VALUES ('Reserva', 'poupanca', '#06b6d4', 3650)");
+  await pool.query("UPDATE transactions SET account_id = ? WHERE card_id IS NULL AND description IN ('Feira', 'Padaria', 'Uber')", [carteira.insertId]);
+  await pool.query("UPDATE transactions SET payment_method = 'dinheiro' WHERE account_id = ?", [carteira.insertId]);
+  await pool.query('UPDATE transactions SET account_id = ? WHERE card_id IS NULL AND account_id IS NULL', [nubank.insertId]);
+  // Faturas dos meses anteriores já pagas pelo Nubank.
+  const now = currentMonth();
+  for (let i = 0; i <= 12; i++) {
+    const m = addMonths(now, -i);
+    // Só as faturas que já venceram.
+    if (`${m}-10` <= new Date().toISOString().slice(0, 10)) await accounts.payInvoice(card.insertId, m, nubank.insertId).catch(() => null);
+  }
+  // Saldos de hoje com valores plausíveis.
+  await accounts.adjustBalance(nubank.insertId, 2340.55);
+  await accounts.adjustBalance(carteira.insertId, 85);
   return total;
 }

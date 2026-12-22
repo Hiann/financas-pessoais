@@ -70,7 +70,7 @@ export interface BulkItem {
   notes?: string | null;
 }
 
-const BACKUP_TABLES = ['categories', 'cards', 'purchases', 'recurring_bills', 'transactions', 'budgets', 'goals', 'goal_deposits', 'trash'] as const;
+const BACKUP_TABLES = ['categories', 'accounts', 'cards', 'invoice_payments', 'purchases', 'recurring_bills', 'transactions', 'budgets', 'goals', 'goal_deposits', 'trash'] as const;
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
 export function createExtras(pool: Pool) {
@@ -98,9 +98,13 @@ export function createExtras(pool: Pool) {
           );
           upcoming.push({ month: addMonths(month, i), total: round(u.total) });
         }
+        const [[paid]] = await pool.query<RowDataPacket[]>(
+          'SELECT p.paid_at AS paidAt, p.amount, a.name AS accountName FROM invoice_payments p LEFT JOIN accounts a ON a.id = p.account_id WHERE p.card_id = ? AND p.month = ?',
+          [c.id, month],
+        );
         result.push({
           ...c,
-          invoice: { ...period, total: round(sum.total), count: sum.count, status: today > period.closing ? 'fechada' : 'aberta' },
+          invoice: { ...period, total: round(sum.total), count: sum.count, status: paid ? 'paga' : today > period.closing ? 'fechada' : 'aberta', paid: paid ?? null },
           upcoming,
         });
       }
@@ -247,13 +251,14 @@ export function createExtras(pool: Pool) {
       const [[taken]] = await pool.query<RowDataPacket[]>('SELECT id FROM transactions WHERE id = ?', [d.id]);
       await pool.query(
         `INSERT INTO transactions (${taken ? '' : 'id, '}description, amount, type, category_id, date, notes, payment_method, card_id,
-           purchase_id, installment_number, recurring_id, receipt_file, receipt_name, receipt_mime)
-         VALUES (${taken ? '' : '?, '}?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           purchase_id, installment_number, recurring_id, receipt_file, receipt_name, receipt_mime, account_id)
+         VALUES (${taken ? '' : '?, '}?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           ...(taken ? [] : [d.id]),
           d.description, d.amount, d.type, d.category_id, String(d.date).slice(0, 10), d.notes, d.payment_method ?? null,
           await exists('cards', d.card_id), purchaseId, purchaseId ? d.installment_number : null,
           await exists('recurring_bills', d.recurring_id), d.receipt_file ?? null, d.receipt_name ?? null, d.receipt_mime ?? null,
+          await exists('accounts', d.account_id),
         ],
       );
       await pool.query('DELETE FROM trash WHERE id = ?', [trashId]);
@@ -316,7 +321,7 @@ export function createExtras(pool: Pool) {
     },
 
     // ---------- Importação ----------
-    async bulkInsert(items: BulkItem[]) {
+    async bulkInsert(items: BulkItem[], accountId: number | null = null) {
       const [cats] = await pool.query<RowDataPacket[]>('SELECT id, type FROM categories');
       const types = new Map(cats.map((c) => [c.id as number, c.type as string]));
       const conn = await pool.getConnection();
@@ -326,8 +331,8 @@ export function createExtras(pool: Pool) {
           const type = types.get(it.categoryId);
           if (!type) throw new ExtrasError(400, `Categoria ${it.categoryId} não existe`);
           await conn.query(
-            'INSERT INTO transactions (description, amount, type, category_id, date, notes) VALUES (?, ?, ?, ?, ?, ?)',
-            [it.description, it.amount, type, it.categoryId, it.date, it.notes ?? null],
+            'INSERT INTO transactions (description, amount, type, category_id, date, notes, account_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [it.description, it.amount, type, it.categoryId, it.date, it.notes ?? null, accountId],
           );
         }
         await conn.commit();
