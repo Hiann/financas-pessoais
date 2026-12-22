@@ -119,7 +119,7 @@ function Dashboard() {
           </section>
         </div>
 
-        <div className="grid-2">
+        <div className="grid-2 grid-2--even">
           <section>
             <div className="section-label">
               <span className="accent">04</span> / últimos 12 meses

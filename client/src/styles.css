@@ -508,3 +508,12 @@ input[type='date'] { color-scheme: inherit; }
 
 .month-picker__label span { display: inline-block; }
 .month-picker__label span::first-letter { text-transform: uppercase; }
+
+/* Cards da mesma linha com a mesma altura */
+.grid-2 { align-items: stretch; }
+.grid-2 > section { grid-template-rows: auto 1fr; }
+.grid-2 > section > .card { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.grid-2 > section > .card > * { width: 100%; }
+.donut { grid-template-columns: minmax(200px, 260px) 1fr; }
+.donut__svg { max-width: 260px; justify-self: center; }
+@media (max-width: 720px) { .donut { grid-template-columns: 1fr; } }
