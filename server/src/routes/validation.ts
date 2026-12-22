@@ -34,6 +34,16 @@ export const transactionSchema = z.object({
     .transform((s) => s || null),
 });
 
+export const purchaseSchema = z.object({
+  description: z.string().trim().min(2, 'Descrição muito curta').max(160, 'Descrição muito longa'),
+  totalAmount: z.coerce.number({ message: 'Valor inválido' }).positive('O valor precisa ser maior que zero').max(9_999_999_999.99, 'Valor alto demais'),
+  installments: z.coerce.number().int().min(2, 'Parcelamento precisa de 2 parcelas ou mais').max(48, 'No máximo 48 parcelas'),
+  categoryId: z.coerce.number().int().positive('Escolha uma categoria'),
+  date: dateSchema,
+  firstCharge: z.enum(['same', 'next']).default('same'),
+  notes: z.string().trim().max(500).nullish().transform((s) => s || null),
+});
+
 export const transactionFilterSchema = z.object({
   month: monthSchema.optional(),
   type: z.enum(['income', 'expense']).optional(),

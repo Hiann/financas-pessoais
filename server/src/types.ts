@@ -18,6 +18,9 @@ export interface Transaction {
   categoryColor: string;
   date: string;
   notes: string | null;
+  purchaseId: number | null;
+  installmentNumber: number | null;
+  installmentTotal: number | null;
 }
 
 export interface CategoryTotal {

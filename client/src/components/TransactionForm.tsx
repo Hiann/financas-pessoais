@@ -1,11 +1,27 @@
 import { useState, type FormEvent } from 'react';
-import type { Category, EntryType, Transaction, TransactionInput } from '../types';
-import { today } from '../utils/format';
+import type { Category, EntryType, PurchaseInput, Transaction, TransactionInput } from '../types';
+import { dateLabel, money, monthLabel, today } from '../utils/format';
+
+export type FormResult = { kind: 'single'; data: TransactionInput } | { kind: 'purchase'; data: PurchaseInput };
+
+/** Mesma conta do servidor: centavos inteiros, a sobra vai na primeira parcela. */
+function split(total: number, count: number) {
+  const cents = Math.round(total * 100);
+  const base = Math.floor(cents / count);
+  return Array.from({ length: count }, (_, i) => (base + (i === 0 ? cents - base * count : 0)) / 100);
+}
+function shift(date: string, months: number) {
+  const [y, m, d] = date.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  t.setUTCDate(Math.min(d, last));
+  return t.toISOString().slice(0, 10);
+}
 
 interface Props {
   categories: Category[];
   initial?: Transaction;
-  onSubmit: (data: TransactionInput) => Promise<void>;
+  onSubmit: (result: FormResult) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -23,20 +39,30 @@ export function TransactionForm({ categories, initial, onSubmit, onCancel }: Pro
   const [categoryId, setCategoryId] = useState<number | ''>(initial?.categoryId ?? '');
   const [date, setDate] = useState(initial?.date ?? today());
   const [notes, setNotes] = useState(initial?.notes ?? '');
+  const [split_, setSplit] = useState(false);
+  const [count, setCount] = useState(3);
+  const [firstCharge, setFirstCharge] = useState<'same' | 'next'>('same');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const options = categories.filter((c) => c.type === type);
+  const parceled = !initial && type === 'expense' && split_;
+  const value = parseAmount(amount);
+  const preview =
+    parceled && Number.isFinite(value) && value > 0 && count >= 2 && date
+      ? split(value, count).map((v, i) => ({ value: v, date: shift(date, i + (firstCharge === 'next' ? 1 : 0)) }))
+      : [];
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const value = parseAmount(amount);
     if (!Number.isFinite(value) || value <= 0) return setError('Informe um valor maior que zero');
     if (!categoryId) return setError('Escolha uma categoria');
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({ description: description.trim(), amount: value, categoryId, date, notes: notes.trim() || null });
+      const base = { description: description.trim(), categoryId, date, notes: notes.trim() || null };
+      if (parceled) await onSubmit({ kind: 'purchase', data: { ...base, totalAmount: value, installments: count, firstCharge } });
+      else await onSubmit({ kind: 'single', data: { ...base, amount: value } });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -69,14 +95,61 @@ export function TransactionForm({ categories, initial, onSubmit, onCancel }: Pro
       </label>
       <div className="form__row">
         <label className="field">
-          <span>Valor (R$)</span>
+          <span>{parceled ? 'Valor total (R$)' : 'Valor (R$)'}</span>
           <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0,00" required />
         </label>
         <label className="field">
-          <span>Data</span>
+          <span>{parceled ? 'Data da compra' : 'Data'}</span>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         </label>
       </div>
+      {initial?.installmentNumber && (
+        <p className="form__note">
+          Parcela {initial.installmentNumber} de {initial.installmentTotal}. A alteração vale só para esta parcela.
+        </p>
+      )}
+      {!initial && type === 'expense' && (
+        <div className="installments-box">
+          <label className="check">
+            <input type="checkbox" checked={split_} onChange={(e) => setSplit(e.target.checked)} />
+            <span>Compra parcelada</span>
+          </label>
+          {parceled && (
+            <>
+              <div className="form__row">
+                <label className="field">
+                  <span>Parcelas</span>
+                  <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
+                    {Array.from({ length: 23 }, (_, i) => i + 2).map((n) => (
+                      <option key={n} value={n}>
+                        {n}x
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Primeira parcela</span>
+                  <select value={firstCharge} onChange={(e) => setFirstCharge(e.target.value as 'same' | 'next')}>
+                    <option value="same">No mês da compra</option>
+                    <option value="next">No mês seguinte</option>
+                  </select>
+                </label>
+              </div>
+              {preview.length > 0 && (
+                <ol className="installments-preview">
+                  {preview.map((p, i) => (
+                    <li key={i}>
+                      <span className="muted">{i + 1}/{count}</span>
+                      <span>{monthLabel(p.date.slice(0, 7))} · {dateLabel(p.date)}</span>
+                      <strong>{money(p.value)}</strong>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
+          )}
+        </div>
+      )}
       <label className="field">
         <span>Categoria</span>
         <select value={categoryId} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : '')} required>
@@ -98,7 +171,7 @@ export function TransactionForm({ categories, initial, onSubmit, onCancel }: Pro
           Cancelar
         </button>
         <button className="btn btn--primary" disabled={saving}>
-          {saving ? 'Salvando…' : initial ? 'Salvar alterações' : 'Adicionar'}
+          {saving ? 'Salvando…' : initial ? 'Salvar alterações' : parceled ? `Lançar ${count} parcelas` : 'Adicionar'}
         </button>
       </div>
     </form>

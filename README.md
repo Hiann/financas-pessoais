@@ -7,7 +7,12 @@ Feito com **React**, **Node.js** e **MySQL**.
 ## O que dá para fazer
 
 - **Lançar receitas e despesas** com descrição, valor, data, categoria e observação. O valor aceita o formato brasileiro (`1.234,56`).
+- **Compras parceladas.** Ao lançar uma despesa, marque "Compra parcelada", escolha de 2x a 24x e se a primeira parcela cai no mês da compra ou só no mês seguinte (por exemplo, quando a fatura do cartão já fechou). O formulário mostra cada parcela com mês e valor antes de salvar. As parcelas aparecem nos meses certos, com a marcação `2/3` na lista.
+- **Calendário no seletor de mês.** Clicar no mês abre um calendário com troca de ano, os 12 meses para escolher e os dias do mês coloridos conforme o quanto foi gasto em cada um.
 - **Navegar entre os meses** e ver o resumo de cada um: receitas, despesas, saldo e quanto da receita sobrou, comparando com o mês anterior.
+- **Gastos por semana**: quanto saiu em cada semana do mês, com a média e a semana mais cara.
+- **Gasto acumulado no mês**: a curva do que já foi gasto dia a dia, comparada com a receita do mês e com o total do mês anterior, e a projeção de como o mês fecha se o ritmo continuar.
+- **Parcelas a pagar**: quanto já está comprometido com parcelas em cada um dos próximos 6 meses e o andamento de cada compra (quantas já foram cobradas, quando vem a próxima).
 - **Gráfico dos últimos 12 meses**, com receitas e despesas lado a lado. Clicar num mês abre o mês no painel.
 - **Gráfico de rosca das despesas por categoria.** Clicar numa categoria filtra a lista de lançamentos.
 - **Limite de gasto por categoria**, com barra de progresso que fica amarela a partir de 80% e vermelha quando passa do limite. Dá para copiar os limites do mês anterior.
@@ -21,6 +26,7 @@ Feito com **React**, **Node.js** e **MySQL**.
 - O tipo do lançamento (receita ou despesa) vem sempre da categoria escolhida, então os dois nunca ficam diferentes.
 - Uma categoria que já tem lançamentos não pode ser apagada nem trocar de tipo.
 - Limite de gasto só existe para categorias de despesa. Salvar o limite como zero remove o limite.
+- Numa compra parcelada, o total é dividido em centavos inteiros e a sobra do arredondamento vai para a primeira parcela, então a soma bate sempre com o valor da compra. Se a compra foi no dia 31, a parcela de um mês mais curto cai no último dia dele. Tudo é gravado numa transação do banco: ou entram todas as parcelas, ou nenhuma.
 - Valores precisam ser maiores que zero, e datas inválidas (como 30/02) são recusadas.
 - O CSV exportado neutraliza textos que começam com `=`, `+`, `-` ou `@`, para o Excel não executar fórmulas vindas da descrição.
 
@@ -60,6 +66,7 @@ financas-pessoais/
 
 - `categories`: nome, tipo (receita ou despesa) e cor. O nome é único dentro do mesmo tipo.
 - `transactions`: descrição, valor, tipo, categoria, data e observação. Tem índice por data e por categoria e data, que são os filtros mais usados.
+- `purchases`: compra parcelada (descrição, valor total, número de parcelas, data). Cada parcela é um registro em `transactions` ligado à compra, então os resumos e gráficos contam as parcelas no mês em que são cobradas. Apagar a compra apaga as parcelas junto.
 - `budgets`: limite de uma categoria em um mês (`AAAA-MM`). Cada categoria tem no máximo um limite por mês.
 - `schema_migrations`: controla quais migrações já rodaram.
 
@@ -122,9 +129,13 @@ npm start       # a API passa a entregar o painel também
 | GET | `/api/transactions` | Lista com filtros: `month`, `type`, `categoryId`, `q`, `page` e `limit` |
 | GET | `/api/transactions/export.csv` | Exporta os mesmos filtros em CSV |
 | POST | `/api/transactions` | Cria lançamento |
+| POST | `/api/transactions/installments` | Cria compra parcelada (uma parcela por mês) |
+| DELETE | `/api/purchases/:id` | Apaga a compra parcelada inteira |
 | PUT | `/api/transactions/:id` | Edita lançamento |
 | DELETE | `/api/transactions/:id` | Apaga lançamento |
 | GET | `/api/summary?month=AAAA-MM` | Resumo do mês, totais por categoria e limites |
+| GET | `/api/summary/daily?month=AAAA-MM` | Receitas e despesas de cada dia do mês |
+| GET | `/api/installments?month=AAAA-MM` | Parcelas dos próximos 6 meses e compras em andamento |
 | GET | `/api/summary/monthly?end=AAAA-MM&months=12` | Receitas e despesas de cada mês |
 | PUT | `/api/budgets` | Define o limite de uma categoria no mês |
 | POST | `/api/budgets/copy` | Copia os limites do mês anterior |

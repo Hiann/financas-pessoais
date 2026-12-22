@@ -19,6 +19,9 @@ export interface Transaction {
   categoryColor: string;
   date: string;
   notes: string | null;
+  purchaseId: number | null;
+  installmentNumber: number | null;
+  installmentTotal: number | null;
 }
 export interface TransactionInput {
   description: string;
@@ -63,4 +66,36 @@ export interface Filters {
   categoryId: number | null;
   search: string;
   page: number;
+}
+
+export interface PurchaseInput {
+  description: string;
+  totalAmount: number;
+  installments: number;
+  categoryId: number;
+  date: string;
+  firstCharge: 'same' | 'next';
+  notes: string | null;
+}
+export interface DayTotal {
+  date: string;
+  income: number;
+  expense: number;
+}
+export interface InstallmentPurchase {
+  id: number;
+  description: string;
+  totalAmount: number;
+  installments: number;
+  purchaseDate: string;
+  categoryName: string;
+  categoryColor: string;
+  charged: number;
+  nextDate: string;
+  nextAmount: number;
+  lastDate: string;
+}
+export interface InstallmentsOverview {
+  months: { month: string; total: number; count: number }[];
+  purchases: InstallmentPurchase[];
 }

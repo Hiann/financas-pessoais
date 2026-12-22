@@ -3,16 +3,19 @@ import { api } from './api/client';
 import { Budgets } from './components/Budgets';
 import { CategoryDonut } from './components/CategoryDonut';
 import { CategoryManager } from './components/CategoryManager';
+import { CumulativeChart } from './components/CumulativeChart';
+import { Installments } from './components/Installments';
+import { WeeklyChart } from './components/WeeklyChart';
 import { IconPlus, IconTag } from './components/Icons';
 import { Modal } from './components/Modal';
 import { MonthlyChart } from './components/MonthlyChart';
 import { MonthPicker } from './components/MonthPicker';
 import { StatCards } from './components/StatCards';
 import { ToastProvider, useToast } from './components/Toast';
-import { TransactionForm } from './components/TransactionForm';
+import { TransactionForm, type FormResult } from './components/TransactionForm';
 import { TransactionsTable } from './components/TransactionsTable';
 import { useFinance } from './hooks/useFinance';
-import type { Filters, Transaction, TransactionInput } from './types';
+import type { Filters, Transaction } from './types';
 import { currentMonth, monthLabel } from './utils/format';
 
 const EMPTY_FILTERS: Filters = { type: 'all', categoryId: null, search: '', page: 1 };
@@ -25,7 +28,7 @@ function Dashboard() {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [modal, setModal] = useState<ModalState>(null);
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? 'dark');
-  const { categories, summary, monthly, page, loading, error, refresh } = useFinance(month, filters);
+  const { categories, summary, monthly, daily, installments, page, loading, error, refresh } = useFinance(month, filters);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -37,12 +40,17 @@ function Dashboard() {
     setFilters((f) => ({ ...f, page: 1 }));
   }
 
-  async function saveTransaction(data: TransactionInput) {
-    if (modal?.kind === 'edit') {
+  async function saveTransaction(result: FormResult) {
+    if (result.kind === 'purchase') {
+      const { installments } = await api.createPurchase(result.data);
+      const first = installments[0].date.slice(0, 7);
+      toast(`${installments.length} parcelas lançadas, a primeira em ${monthLabel(first)}`);
+    } else if (modal?.kind === 'edit') {
+      const data = result.data;
       await api.updateTransaction(modal.transaction.id, data);
       toast('Lançamento atualizado');
     } else {
-      const created = await api.createTransaction(data);
+      const created = await api.createTransaction(result.data);
       toast(`${created.type === 'income' ? 'Receita' : 'Despesa'} adicionada`);
       const createdMonth = created.date.slice(0, 7);
       if (createdMonth !== month) toast(`Lançado em ${monthLabel(createdMonth)}`, 'info');
@@ -92,10 +100,29 @@ function Dashboard() {
         </div>
         {summary ? <StatCards summary={summary} /> : loading && <div className="skeleton skeleton--stats" />}
 
+        <div className="grid-2 grid-2--even">
+          <section>
+            <div className="section-label">
+              <span className="accent">02</span> / gastos por semana
+            </div>
+            <div className="card">
+              <WeeklyChart month={month} daily={daily} />
+            </div>
+          </section>
+          <section>
+            <div className="section-label">
+              <span className="accent">03</span> / gasto acumulado no mês
+            </div>
+            <div className="card">
+              {summary && <CumulativeChart month={month} daily={daily} income={summary.income} previousExpense={summary.previous.expense} />}
+            </div>
+          </section>
+        </div>
+
         <div className="grid-2">
           <section>
             <div className="section-label">
-              <span className="accent">02</span> / últimos 12 meses
+              <span className="accent">04</span> / últimos 12 meses
             </div>
             <div className="card">
               <MonthlyChart data={monthly} selected={month} onSelect={changeMonth} />
@@ -103,7 +130,7 @@ function Dashboard() {
           </section>
           <section>
             <div className="section-label">
-              <span className="accent">03</span> / para onde foi o dinheiro
+              <span className="accent">05</span> / para onde foi o dinheiro
             </div>
             <div className="card">
               {summary && (
@@ -117,31 +144,38 @@ function Dashboard() {
           </section>
         </div>
 
-        <div className="grid-2 grid-2--wide-right">
+        <div className="grid-2 grid-2--even">
           <section>
             <div className="section-label">
-              <span className="accent">04</span> / limites do mês
+              <span className="accent">06</span> / parcelas a pagar
+            </div>
+            <div className="card">{installments && <Installments data={installments} onSelectMonth={changeMonth} />}</div>
+          </section>
+          <section>
+            <div className="section-label">
+              <span className="accent">07</span> / limites do mês
             </div>
             <div className="card">{summary && <Budgets month={month} categories={categories} totals={summary.byCategory} onChange={refresh} />}</div>
           </section>
-          <section>
-            <div className="section-label">
-              <span className="accent">05</span> / lançamentos
-            </div>
-            <div className="card">
-              <TransactionsTable
-                month={month}
-                page={page}
-                categories={categories}
-                filters={filters}
-                onFilters={setFilters}
-                onEdit={(t) => setModal({ kind: 'edit', transaction: t })}
-                onCreate={() => setModal({ kind: 'create' })}
-                onChange={refresh}
-              />
-            </div>
-          </section>
         </div>
+
+        <section>
+          <div className="section-label">
+            <span className="accent">08</span> / lançamentos
+          </div>
+          <div className="card">
+            <TransactionsTable
+              month={month}
+              page={page}
+              categories={categories}
+              filters={filters}
+              onFilters={setFilters}
+              onEdit={(t) => setModal({ kind: 'edit', transaction: t })}
+              onCreate={() => setModal({ kind: 'create' })}
+              onChange={refresh}
+            />
+          </div>
+        </section>
 
         <footer className="footer">
           <span>React · Node.js · MySQL</span>

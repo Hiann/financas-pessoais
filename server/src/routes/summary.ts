@@ -21,6 +21,24 @@ export function summaryRouter(repo: Repository) {
     res.json(await repo.monthlyTotals(parsed.data.end, parsed.data.months));
   });
 
+  router.get('/summary/daily', async (req, res) => {
+    const parsed = monthSchema.default(currentMonth()).safeParse(req.query.month);
+    if (!parsed.success) return void res.status(400).json({ error: firstError(parsed.error) });
+    res.json(await repo.dailyTotals(parsed.data));
+  });
+
+  router.get('/installments', async (req, res) => {
+    const parsed = monthSchema.default(currentMonth()).safeParse(req.query.month);
+    if (!parsed.success) return void res.status(400).json({ error: firstError(parsed.error) });
+    res.json(await repo.installmentsOverview(parsed.data));
+  });
+
+  router.delete('/purchases/:id', async (req, res) => {
+    const removed = await repo.deletePurchase(Number(req.params.id));
+    if (!removed) return void res.status(404).json({ error: 'Compra não encontrada' });
+    res.status(204).end();
+  });
+
   router.put('/budgets', async (req, res) => {
     const parsed = budgetSchema.safeParse(req.body);
     if (!parsed.success) return void res.status(400).json({ error: firstError(parsed.error) });

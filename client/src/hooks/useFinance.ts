@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { Category, Filters, MonthSummary, MonthTotals, TransactionPage } from '../types';
+import type { Category, DayTotal, Filters, InstallmentsOverview, MonthSummary, MonthTotals, TransactionPage } from '../types';
 
 /** Carrega tudo que o painel mostra para o mês escolhido e recarrega quando algo muda. */
 export function useFinance(month: string, filters: Filters) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [summary, setSummary] = useState<MonthSummary | null>(null);
   const [monthly, setMonthly] = useState<MonthTotals[]>([]);
+  const [daily, setDaily] = useState<DayTotal[]>([]);
+  const [installments, setInstallments] = useState<InstallmentsOverview | null>(null);
   const [page, setPage] = useState<TransactionPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -17,12 +19,14 @@ export function useFinance(month: string, filters: Filters) {
   // Resumo, gráfico e categorias: dependem só do mês.
   useEffect(() => {
     let active = true;
-    Promise.all([api.categories(), api.summary(month), api.monthly(month)])
-      .then(([cats, sum, months]) => {
+    Promise.all([api.categories(), api.summary(month), api.monthly(month), api.daily(month), api.installments(month)])
+      .then(([cats, sum, months, days, inst]) => {
         if (!active) return;
         setCategories(cats);
         setSummary(sum);
         setMonthly(months);
+        setDaily(days);
+        setInstallments(inst);
         setError(null);
       })
       .catch((err: Error) => active && setError(err.message))
@@ -50,5 +54,5 @@ export function useFinance(month: string, filters: Filters) {
     };
   }, [month, filters, version]);
 
-  return { categories, summary, monthly, page, loading, error, refresh };
+  return { categories, summary, monthly, daily, installments, page, loading, error, refresh };
 }

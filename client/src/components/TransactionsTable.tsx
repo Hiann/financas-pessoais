@@ -29,8 +29,14 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
   const filtered = filters.type !== 'all' || filters.categoryId !== null || filters.search.trim() !== '';
 
   async function remove(t: Transaction) {
-    if (!confirm(`Apagar "${t.description}" de ${money(t.amount)}?`)) return;
     try {
+      if (t.purchaseId && confirm(`"${t.description}" é parcelado em ${t.installmentTotal}x. Apagar a compra inteira, com todas as parcelas?`)) {
+        await api.deletePurchase(t.purchaseId);
+        toast('Compra parcelada apagada');
+        onChange();
+        return;
+      }
+      if (!confirm(t.purchaseId ? `Apagar só a parcela ${t.installmentNumber}/${t.installmentTotal}?` : `Apagar "${t.description}" de ${money(t.amount)}?`)) return;
       await api.deleteTransaction(t.id);
       toast('Lançamento apagado');
       onChange();
@@ -87,7 +93,10 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
             <div key={t.id} className={`table__row table__row--${t.type}`}>
               <span className="table__date">{dateLabel(t.date)}</span>
               <span className="table__desc">
-                <strong>{t.description}</strong>
+                <strong>
+                  {t.description}
+                  {t.installmentNumber && <span className="badge-parcel">{t.installmentNumber}/{t.installmentTotal}</span>}
+                </strong>
                 {t.notes && <span className="muted">{t.notes}</span>}
               </span>
               <span>

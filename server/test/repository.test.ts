@@ -21,6 +21,7 @@ before(async () => {
 after(() => pool.end());
 beforeEach(async () => {
   await pool.query('DELETE FROM transactions');
+  await pool.query('DELETE FROM purchases');
   await pool.query('DELETE FROM budgets');
   await pool.query("DELETE FROM categories WHERE name LIKE 'Teste%'");
 });
@@ -133,5 +134,24 @@ describe('resumos e limites', () => {
       { month: '2026-01', income: 0, expense: 0 },
       { month: '2026-02', income: 0, expense: 100 },
     ]);
+  });
+});
+
+describe('compras parceladas', () => {
+  it('divide em parcelas e joga a primeira para o mês seguinte', async () => {
+    const cat = await repo.createCategory({ name: 'Teste roupas', type: 'expense', color: '#123456' });
+    const { installments } = await repo.createPurchase({
+      description: 'Roupa', totalAmount: 100, installments: 3, categoryId: cat.id, date: '2026-01-31', firstCharge: 'next',
+    });
+    assert.deepEqual(installments.map((t) => t.date), ['2026-02-28', '2026-03-31', '2026-04-30']);
+    assert.deepEqual(installments.map((t) => t.amount), [33.34, 33.33, 33.33]);
+    assert.equal(installments[2].installmentTotal, 3);
+    const overview = await repo.installmentsOverview('2026-03', 3);
+    assert.deepEqual(overview.months.map((m) => m.total), [33.33, 33.33, 0]);
+    assert.equal(overview.purchases[0].charged, 1);
+    const daily = await repo.dailyTotals('2026-02');
+    assert.equal(daily[0].expense, 33.34);
+    assert.ok(await repo.deletePurchase(overview.purchases[0].id));
+    assert.equal((await repo.listTransactions({ categoryId: cat.id })).total, 0);
   });
 });

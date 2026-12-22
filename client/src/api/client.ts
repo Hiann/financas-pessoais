@@ -1,4 +1,4 @@
-import type { Category, CategoryInput, Filters, MonthSummary, MonthTotals, Transaction, TransactionInput, TransactionPage } from '../types';
+import type { Category, CategoryInput, DayTotal, Filters, InstallmentsOverview, PurchaseInput, MonthSummary, MonthTotals, Transaction, TransactionInput, TransactionPage } from '../types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
@@ -30,6 +30,10 @@ export const api = {
   transactions: (month: string, filters: Filters) => request<TransactionPage>(`/transactions?${transactionQuery(month, filters)}`),
   createTransaction: (data: TransactionInput) => request<Transaction>('/transactions', json('POST', data)),
   updateTransaction: (id: number, data: TransactionInput) => request<Transaction>(`/transactions/${id}`, json('PUT', data)),
+  createPurchase: (data: PurchaseInput) => request<{ purchaseId: number; installments: Transaction[] }>('/transactions/installments', json('POST', data)),
+  deletePurchase: (id: number) => request<void>(`/purchases/${id}`, { method: 'DELETE' }),
+  daily: (month: string) => request<DayTotal[]>(`/summary/daily?month=${month}`),
+  installments: (month: string) => request<InstallmentsOverview>(`/installments?month=${month}`),
   deleteTransaction: (id: number) => request<void>(`/transactions/${id}`, { method: 'DELETE' }),
   exportUrl: (month: string, filters: Filters) => {
     const params = transactionQuery(month, filters);

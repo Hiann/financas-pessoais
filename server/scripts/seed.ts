@@ -12,6 +12,7 @@ await migrate(pool, () => {});
 const repo = createRepository(pool);
 
 await pool.query('DELETE FROM transactions');
+await pool.query('DELETE FROM purchases');
 await pool.query('DELETE FROM budgets');
 
 const categories = await repo.listCategories();
@@ -68,6 +69,17 @@ for (let i = 11; i >= 0; i--) {
     await repo.createTransaction({ description: item.description, amount: item.amount, categoryId: id(item.category), date: day(month, item.d) });
     total++;
   }
+}
+
+// Compras parceladas: uma antiga ainda correndo, uma do mês passado e uma de agora que só começa a cobrar no mês que vem.
+const purchases = [
+  { description: 'Geladeira', totalAmount: 2899, installments: 10, category: 'Moradia', date: day(addMonths(end, -4), 3), firstCharge: 'same' as const },
+  { description: 'Tênis de corrida', totalAmount: 459.9, installments: 3, category: 'Saúde', date: day(addMonths(end, -1), 17), firstCharge: 'same' as const },
+  { description: 'Roupas', totalAmount: 360, installments: 3, category: 'Outras despesas', date: day(end, Math.min(today, 12)), firstCharge: 'next' as const },
+];
+for (const p of purchases) {
+  const { installments } = await repo.createPurchase({ ...p, categoryId: id(p.category) });
+  total += installments.length;
 }
 
 for (const [name, amount] of [

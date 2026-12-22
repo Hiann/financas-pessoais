@@ -17,6 +17,35 @@ export interface TransactionInput {
   notes?: string | null;
 }
 
+export interface PurchaseInput {
+  description: string;
+  totalAmount: number;
+  installments: number;
+  categoryId: number;
+  date: string;
+  /** Mês da primeira parcela: o mesmo da compra ou o seguinte (ex.: fatura já fechada). */
+  firstCharge: 'same' | 'next';
+  notes?: string | null;
+}
+
+/** Divide o total em parcelas de centavos inteiros; a diferença do arredondamento fica na primeira. */
+export function splitInstallments(total: number, count: number): number[] {
+  const cents = Math.round(total * 100);
+  const base = Math.floor(cents / count);
+  const parts = Array.from({ length: count }, () => base);
+  parts[0] += cents - base * count;
+  return parts.map((c) => c / 100);
+}
+
+/** Mesma data em outro mês; se o dia não existir (ex.: 31), usa o último dia do mês. */
+export function shiftDate(date: string, months: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const target = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(d, last));
+  return target.toISOString().slice(0, 10);
+}
+
 export interface TransactionFilter {
   month?: string;
   type?: EntryType;
@@ -38,9 +67,11 @@ export class AppError extends Error {
 
 const TRANSACTION_SELECT = `
   SELECT t.id, t.description, t.amount, t.type, t.category_id AS categoryId,
-         c.name AS categoryName, c.color AS categoryColor, t.date, t.notes
+         c.name AS categoryName, c.color AS categoryColor, t.date, t.notes,
+         t.purchase_id AS purchaseId, t.installment_number AS installmentNumber, p.installments AS installmentTotal
   FROM transactions t
-  JOIN categories c ON c.id = t.category_id`;
+  JOIN categories c ON c.id = t.category_id
+  LEFT JOIN purchases p ON p.id = t.purchase_id`;
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -192,6 +223,107 @@ export function createRepository(pool: Pool) {
         [input.description, input.amount, type, input.categoryId, input.date, input.notes ?? null, id],
       );
       return getTransaction(id);
+    },
+
+    /** Cria a compra e um lançamento para cada parcela, tudo numa transação do banco. */
+    async createPurchase(input: PurchaseInput) {
+      if ((await typeOfCategory(input.categoryId)) !== 'expense') throw new AppError(400, 'Parcelamento só vale para despesas');
+      const parts = splitInstallments(input.totalAmount, input.installments);
+      if (parts.some((p) => p <= 0)) throw new AppError(400, 'Valor pequeno demais para tantas parcelas');
+      const offset = input.firstCharge === 'next' ? 1 : 0;
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        const [result] = await conn.query<ResultSetHeader>(
+          'INSERT INTO purchases (description, total_amount, installments, category_id, purchase_date) VALUES (?, ?, ?, ?, ?)',
+          [input.description, input.totalAmount, input.installments, input.categoryId, input.date],
+        );
+        const purchaseId = result.insertId;
+        for (let i = 0; i < parts.length; i++) {
+          await conn.query(
+            `INSERT INTO transactions (description, amount, type, category_id, date, notes, purchase_id, installment_number)
+             VALUES (?, ?, 'expense', ?, ?, ?, ?, ?)`,
+            [input.description, parts[i], input.categoryId, shiftDate(input.date, i + offset), input.notes ?? null, purchaseId, i + 1],
+          );
+        }
+        await conn.commit();
+        const [rows] = await pool.query<RowDataPacket[]>(`${TRANSACTION_SELECT} WHERE t.purchase_id = ? ORDER BY t.installment_number`, [purchaseId]);
+        return { purchaseId, installments: rows as Transaction[] };
+      } catch (err) {
+        await conn.rollback();
+        throw err;
+      } finally {
+        conn.release();
+      }
+    },
+
+    /** Apaga a compra parcelada inteira (todas as parcelas). */
+    async deletePurchase(id: number): Promise<boolean> {
+      const [result] = await pool.query<ResultSetHeader>('DELETE FROM purchases WHERE id = ?', [id]);
+      return result.affectedRows > 0;
+    },
+
+    /** Total de receitas e despesas de cada dia do mês (dias sem lançamento ficam de fora). */
+    async dailyTotals(month: string) {
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT date,
+                COALESCE(SUM(CASE WHEN type = 'income' THEN amount END), 0) AS income,
+                COALESCE(SUM(CASE WHEN type = 'expense' THEN amount END), 0) AS expense
+         FROM transactions WHERE date >= ? AND date < ? GROUP BY date ORDER BY date`,
+        monthRange(month),
+      );
+      return (rows as { date: string; income: number; expense: number }[]).map((r) => ({ ...r, income: round(r.income), expense: round(r.expense) }));
+    },
+
+    /**
+     * Parcelas a partir do mês informado: quanto já está comprometido em cada um dos próximos meses
+     * e as compras que ainda têm parcelas a cobrar.
+     */
+    async installmentsOverview(month: string, months = 6) {
+      const [start] = monthRange(month);
+      const [end] = monthRange(addMonths(month, months));
+      const [byMonth] = await pool.query<RowDataPacket[]>(
+        `SELECT DATE_FORMAT(date, '%Y-%m') AS month, SUM(amount) AS total, COUNT(*) AS count
+         FROM transactions WHERE purchase_id IS NOT NULL AND date >= ? AND date < ?
+         GROUP BY month`,
+        [start, end],
+      );
+      const totals = new Map((byMonth as { month: string; total: number; count: number }[]).map((r) => [r.month, r]));
+      const [purchases] = await pool.query<RowDataPacket[]>(
+        `SELECT p.id, p.description, p.total_amount AS totalAmount, p.installments, p.purchase_date AS purchaseDate,
+                c.name AS categoryName, c.color AS categoryColor,
+                SUM(t.date < ?) AS charged,
+                MIN(CASE WHEN t.date >= ? THEN t.date END) AS nextDate,
+                MIN(CASE WHEN t.date >= ? THEN t.amount END) AS nextAmount,
+                MAX(t.date) AS lastDate
+         FROM purchases p
+         JOIN categories c ON c.id = p.category_id
+         JOIN transactions t ON t.purchase_id = p.id
+         GROUP BY p.id
+         HAVING nextDate IS NOT NULL
+         ORDER BY nextDate, p.id`,
+        [start, start, start],
+      );
+      return {
+        months: Array.from({ length: months }, (_, i) => {
+          const m = addMonths(month, i);
+          const row = totals.get(m);
+          return { month: m, total: round(row?.total ?? 0), count: row?.count ?? 0 };
+        }),
+        purchases: (purchases as RowDataPacket[]).map((p) => ({
+          id: p.id as number,
+          description: p.description as string,
+          totalAmount: p.totalAmount as number,
+          installments: p.installments as number,
+          purchaseDate: p.purchaseDate as string,
+          categoryName: p.categoryName as string,
+          categoryColor: p.categoryColor as string,
+          charged: Number(p.charged),
+          nextDate: p.nextDate as string,
+          nextAmount: p.nextAmount as number,
+          lastDate: p.lastDate as string,
+        })),
+      };
     },
 
     async deleteTransaction(id: number): Promise<boolean> {

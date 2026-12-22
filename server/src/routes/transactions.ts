@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Repository } from '../db/repository.ts';
-import { firstError, transactionFilterSchema, transactionSchema } from './validation.ts';
+import { firstError, purchaseSchema, transactionFilterSchema, transactionSchema } from './validation.ts';
 import { toCsv } from '../utils/csv.ts';
 
 export function transactionsRouter(repo: Repository) {
@@ -28,6 +28,13 @@ export function transactionsRouter(repo: Repository) {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
     res.send(toCsv(rows));
+  });
+
+  // Compra parcelada: gera um lançamento por parcela.
+  router.post('/installments', async (req, res) => {
+    const parsed = purchaseSchema.safeParse(req.body);
+    if (!parsed.success) return void res.status(400).json({ error: firstError(parsed.error) });
+    res.status(201).json(await repo.createPurchase(parsed.data));
   });
 
   router.get('/:id', async (req, res) => {
