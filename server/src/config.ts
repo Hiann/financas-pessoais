@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { fileURLToPath } from 'node:url';
 
 function num(name: string, fallback: number): number {
   const value = Number(process.env[name]);
@@ -7,6 +8,10 @@ function num(name: string, fallback: number): number {
 
 export const config = {
   port: num('PORT', 3334),
+  uploadsDir: process.env.UPLOADS_DIR ?? fileURLToPath(new URL('../uploads', import.meta.url)),
+  /** Se definida, o painel pede essa senha para entrar. Deixe vazia para uso só no seu computador. */
+  appPassword: process.env.APP_PASSWORD ?? '',
+  sessionSecret: process.env.SESSION_SECRET ?? '',
   db: {
     host: process.env.DB_HOST ?? 'localhost',
     port: num('DB_PORT', 3310),

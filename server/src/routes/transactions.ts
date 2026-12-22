@@ -58,9 +58,9 @@ export function transactionsRouter(repo: Repository) {
   });
 
   router.delete('/:id', async (req, res) => {
-    const removed = await repo.deleteTransaction(Number(req.params.id));
-    if (!removed) return void res.status(404).json({ error: 'Lançamento não encontrado' });
-    res.status(204).end();
+    const trashId = await repo.deleteTransaction(Number(req.params.id));
+    if (!trashId) return void res.status(404).json({ error: 'Lançamento não encontrado' });
+    res.json({ trashId });
   });
 
   return router;

@@ -23,6 +23,9 @@ beforeEach(async () => {
   await pool.query('DELETE FROM transactions');
   await pool.query('DELETE FROM purchases');
   await pool.query('DELETE FROM recurring_bills');
+  await pool.query('DELETE FROM trash');
+  await pool.query('DELETE FROM goals');
+  await pool.query('DELETE FROM cards');
   await pool.query('DELETE FROM budgets');
   await pool.query("DELETE FROM categories WHERE name LIKE 'Teste%'");
 });
@@ -64,7 +67,7 @@ describe('lançamentos', () => {
     const t = await repo.createTransaction({ description: 'Mercado', amount: 50, categoryId: mercado, date: '2026-03-10' });
     const edited = await repo.updateTransaction(t.id, { description: 'Freela', amount: 900, categoryId: salario, date: '2026-03-11' });
     assert.equal(edited?.type, 'income');
-    assert.equal(await repo.deleteTransaction(t.id), true);
+    assert.ok(await repo.deleteTransaction(t.id));
     assert.equal(await repo.getTransaction(t.id), null);
   });
 });

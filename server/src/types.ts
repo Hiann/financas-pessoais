@@ -21,6 +21,11 @@ export interface Transaction {
   purchaseId: number | null;
   installmentNumber: number | null;
   installmentTotal: number | null;
+  paymentMethod: string | null;
+  cardId: number | null;
+  cardName: string | null;
+  recurringId: number | null;
+  receiptName: string | null;
 }
 
 export interface CategoryTotal {

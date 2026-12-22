@@ -57,7 +57,7 @@ describe('API', () => {
 
   it('protege o CSV contra fórmulas', () => {
     const csv = toCsv([
-      { id: 1, description: '=HYPERLINK("x")', amount: 1, type: 'income', categoryId: 1, categoryName: 'A;B', categoryColor: '#000000', date: '2026-01-02', notes: null, purchaseId: null, installmentNumber: null, installmentTotal: null },
+      { id: 1, description: '=HYPERLINK("x")', amount: 1, type: 'income', categoryId: 1, categoryName: 'A;B', categoryColor: '#000000', date: '2026-01-02', notes: null, purchaseId: null, installmentNumber: null, installmentTotal: null, paymentMethod: null, cardId: null, cardName: null, recurringId: null, receiptName: null },
     ]);
     assert.match(csv, /"'=HYPERLINK\(""x""\)";"A;B"/);
   });

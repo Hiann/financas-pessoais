@@ -3,7 +3,7 @@ import { MONTH_RE } from '../utils/month.ts';
 
 export const monthSchema = z.string().regex(MONTH_RE, 'Mês inválido, use AAAA-MM');
 
-const dateSchema = z
+export const dateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida')
   .refine((s) => {
@@ -32,6 +32,8 @@ export const transactionSchema = z.object({
     .max(500, 'Observação muito longa')
     .nullish()
     .transform((s) => s || null),
+  paymentMethod: z.enum(['pix', 'debito', 'credito', 'dinheiro', 'boleto']).nullish().transform((v) => v ?? null),
+  cardId: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
 });
 
 export const purchaseSchema = z.object({
@@ -41,6 +43,7 @@ export const purchaseSchema = z.object({
   categoryId: z.coerce.number().int().positive('Escolha uma categoria'),
   date: dateSchema,
   firstCharge: z.enum(['same', 'next']).default('same'),
+  cardId: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
   notes: z.string().trim().max(500).nullish().transform((s) => s || null),
 });
 
@@ -55,6 +58,9 @@ export const recurringSchema = z.object({
 export const transactionFilterSchema = z.object({
   month: monthSchema.optional(),
   date: dateSchema.optional(),
+  from: dateSchema.optional(),
+  to: dateSchema.optional(),
+  cardId: z.coerce.number().int().positive().optional(),
   type: z.enum(['income', 'expense']).optional(),
   categoryId: z.coerce.number().int().positive().optional(),
   q: z.string().trim().max(100).optional(),
@@ -72,3 +78,48 @@ export const budgetSchema = z.object({
 export function firstError(error: z.ZodError): string {
   return error.issues[0]?.message ?? 'Dados inválidos';
 }
+
+const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida');
+
+export const cardSchema = z.object({
+  name: z.string().trim().min(2, 'Nome muito curto').max(60, 'Nome muito longo'),
+  closingDay: z.coerce.number().int().min(1).max(31, 'Dia entre 1 e 31'),
+  dueDay: z.coerce.number().int().min(1).max(31, 'Dia entre 1 e 31'),
+  color: colorSchema.default('#8b5cf6'),
+  creditLimit: z.coerce.number().positive().max(9_999_999_999.99).nullish().transform((v) => v ?? null),
+});
+
+export const goalSchema = z.object({
+  name: z.string().trim().min(2, 'Nome muito curto').max(80, 'Nome muito longo'),
+  targetAmount: z.coerce.number().positive('A meta precisa ser maior que zero').max(9_999_999_999.99),
+  deadline: dateSchema.nullish().transform((v) => v ?? null),
+  color: colorSchema.default('#22c55e'),
+});
+
+export const depositSchema = z.object({
+  amount: z.coerce.number().refine((n) => n !== 0, 'Informe um valor').refine((n) => Math.abs(n) <= 9_999_999_999.99, 'Valor alto demais')
+    .transform((n) => Math.round(n * 100) / 100),
+  date: dateSchema,
+});
+
+export const bulkSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        description: z.string().trim().min(1).max(160),
+        amount: z.coerce.number().positive().max(9_999_999_999.99).transform((n) => Math.round(n * 100) / 100),
+        categoryId: z.coerce.number().int().positive(),
+        date: dateSchema,
+        notes: z.string().trim().max(500).nullish(),
+      }),
+    )
+    .min(1, 'Nenhum lançamento para importar')
+    .max(2000, 'No máximo 2000 lançamentos por vez'),
+});
+
+const MIME_OK = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
+export const receiptSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  mime: z.string().refine((m) => MIME_OK.includes(m), 'Envie uma imagem (JPG, PNG, WEBP) ou PDF'),
+  data: z.string().min(1).max(8_000_000, 'Arquivo grande demais (máximo de 5 MB)'),
+});

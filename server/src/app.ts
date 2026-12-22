@@ -9,12 +9,18 @@ import { categoriesRouter } from './routes/categories.ts';
 import { transactionsRouter } from './routes/transactions.ts';
 import { summaryRouter } from './routes/summary.ts';
 import { recurringRouter } from './routes/recurring.ts';
+import { extrasRouter } from './routes/extras.ts';
+import { createExtras, ExtrasError } from './db/extras.ts';
+import { authRequired, isAuthenticated, login, logout, requireAuth } from './auth.ts';
 
 export function createApp(pool: Pool, repo: Repository) {
   const app = express();
   app.disable('x-powered-by');
   app.use(cors());
-  app.use(express.json({ limit: '50kb' }));
+  // Pedidos grandes (backup, importação, comprovante) têm limite próprio nas rotas deles.
+  const smallJson = express.json({ limit: '50kb' });
+  const BIG = /^\/api\/(backup|transactions\/bulk|transactions\/\d+\/receipt)$/;
+  app.use((req, res, next) => (BIG.test(req.path) ? next() : smallJson(req, res, next)));
 
   app.get('/api/health', async (_req, res) => {
     try {
@@ -24,6 +30,13 @@ export function createApp(pool: Pool, repo: Repository) {
       res.status(503).json({ ok: false, database: 'indisponível' });
     }
   });
+  app.get('/api/session', (req, res) => res.json({ required: authRequired(), authenticated: isAuthenticated(req) }));
+  app.post('/api/login', login);
+  app.post('/api/logout', logout);
+  app.use('/api', requireAuth);
+
+  // Rotas de extras antes das de lançamentos: /transactions/bulk e /transactions/:id/receipt.
+  app.use('/api', extrasRouter(createExtras(pool), pool));
   app.use('/api/categories', categoriesRouter(repo));
   app.use('/api/transactions', transactionsRouter(repo));
   app.use('/api/recurring', recurringRouter(repo));
@@ -40,7 +53,8 @@ export function createApp(pool: Pool, repo: Repository) {
   }
 
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-    if (err instanceof AppError) return void res.status(err.status).json({ error: err.message });
+    if (err instanceof AppError || err instanceof ExtrasError) return void res.status(err.status).json({ error: err.message });
+    if ((err as { type?: string }).type === 'entity.too.large') return void res.status(413).json({ error: 'Arquivo grande demais' });
     console.error(err);
     res.status(500).json({ error: 'Erro interno do servidor' });
   });

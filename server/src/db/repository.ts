@@ -2,6 +2,7 @@ import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import type { Pool } from './connection.ts';
 import type { Category, CategoryTotal, EntryType, MonthSummary, MonthTotals, Transaction } from '../types.ts';
 import { addMonths, monthRange } from '../utils/month.ts';
+import { moveToTrash } from './extras.ts';
 
 export interface CategoryInput {
   name: string;
@@ -15,7 +16,12 @@ export interface TransactionInput {
   categoryId: number;
   date: string;
   notes?: string | null;
+  paymentMethod?: PaymentMethod | null;
+  cardId?: number | null;
 }
+
+export type PaymentMethod = 'pix' | 'debito' | 'credito' | 'dinheiro' | 'boleto';
+export const PAYMENT_METHODS: PaymentMethod[] = ['pix', 'debito', 'credito', 'dinheiro', 'boleto'];
 
 export interface PurchaseInput {
   description: string;
@@ -26,6 +32,7 @@ export interface PurchaseInput {
   /** Mês da primeira parcela: o mesmo da compra ou o seguinte (ex.: fatura já fechada). */
   firstCharge: 'same' | 'next';
   notes?: string | null;
+  cardId?: number | null;
 }
 
 /** Divide o total em parcelas de centavos inteiros; a diferença do arredondamento fica na primeira. */
@@ -56,6 +63,9 @@ export interface RecurringInput {
 export interface TransactionFilter {
   month?: string;
   date?: string;
+  from?: string;
+  to?: string;
+  cardId?: number;
   type?: EntryType;
   categoryId?: number;
   search?: string;
@@ -76,10 +86,13 @@ export class AppError extends Error {
 const TRANSACTION_SELECT = `
   SELECT t.id, t.description, t.amount, t.type, t.category_id AS categoryId,
          c.name AS categoryName, c.color AS categoryColor, t.date, t.notes,
-         t.purchase_id AS purchaseId, t.installment_number AS installmentNumber, p.installments AS installmentTotal
+         t.purchase_id AS purchaseId, t.installment_number AS installmentNumber, p.installments AS installmentTotal,
+         t.payment_method AS paymentMethod, t.card_id AS cardId, k.name AS cardName,
+         t.recurring_id AS recurringId, t.receipt_name AS receiptName
   FROM transactions t
   JOIN categories c ON c.id = t.category_id
-  LEFT JOIN purchases p ON p.id = t.purchase_id`;
+  LEFT JOIN purchases p ON p.id = t.purchase_id
+  LEFT JOIN cards k ON k.id = t.card_id`;
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -104,6 +117,13 @@ export function createRepository(pool: Pool) {
     const category = await getCategory(categoryId);
     if (!category) throw new AppError(400, 'Categoria não encontrada');
     return category.type;
+  }
+
+  /** Cartão só faz sentido no crédito; escolher um cartão já marca a forma como crédito. */
+  function payment(input: { paymentMethod?: PaymentMethod | null; cardId?: number | null }) {
+    const cardId = input.cardId ?? null;
+    const method = cardId ? 'credito' : (input.paymentMethod ?? null);
+    return [method, method === 'credito' ? cardId : null] as const;
   }
 
   async function monthTotals(month: string) {
@@ -188,6 +208,18 @@ export function createRepository(pool: Pool) {
         where.push('t.date = ?');
         params.push(filter.date);
       }
+      if (filter.from) {
+        where.push('t.date >= ?');
+        params.push(filter.from);
+      }
+      if (filter.to) {
+        where.push('t.date <= ?');
+        params.push(filter.to);
+      }
+      if (filter.cardId) {
+        where.push('t.card_id = ?');
+        params.push(filter.cardId);
+      }
       if (filter.type) {
         where.push('t.type = ?');
         params.push(filter.type);
@@ -221,8 +253,8 @@ export function createRepository(pool: Pool) {
     async createTransaction(input: TransactionInput): Promise<Transaction> {
       const type = await typeOfCategory(input.categoryId);
       const [result] = await pool.query<ResultSetHeader>(
-        'INSERT INTO transactions (description, amount, type, category_id, date, notes) VALUES (?, ?, ?, ?, ?, ?)',
-        [input.description, input.amount, type, input.categoryId, input.date, input.notes ?? null],
+        'INSERT INTO transactions (description, amount, type, category_id, date, notes, payment_method, card_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [input.description, input.amount, type, input.categoryId, input.date, input.notes ?? null, ...payment(input)],
       );
       return (await getTransaction(result.insertId))!;
     },
@@ -231,8 +263,8 @@ export function createRepository(pool: Pool) {
       if (!(await getTransaction(id))) return null;
       const type = await typeOfCategory(input.categoryId);
       await pool.query(
-        'UPDATE transactions SET description = ?, amount = ?, type = ?, category_id = ?, date = ?, notes = ? WHERE id = ?',
-        [input.description, input.amount, type, input.categoryId, input.date, input.notes ?? null, id],
+        'UPDATE transactions SET description = ?, amount = ?, type = ?, category_id = ?, date = ?, notes = ?, payment_method = ?, card_id = ? WHERE id = ?',
+        [input.description, input.amount, type, input.categoryId, input.date, input.notes ?? null, ...payment(input), id],
       );
       return getTransaction(id);
     },
@@ -253,9 +285,9 @@ export function createRepository(pool: Pool) {
         const purchaseId = result.insertId;
         for (let i = 0; i < parts.length; i++) {
           await conn.query(
-            `INSERT INTO transactions (description, amount, type, category_id, date, notes, purchase_id, installment_number)
-             VALUES (?, ?, 'expense', ?, ?, ?, ?, ?)`,
-            [input.description, parts[i], input.categoryId, shiftDate(input.date, i + offset), input.notes ?? null, purchaseId, i + 1],
+            `INSERT INTO transactions (description, amount, type, category_id, date, notes, purchase_id, installment_number, payment_method, card_id)
+             VALUES (?, ?, 'expense', ?, ?, ?, ?, ?, 'credito', ?)`,
+            [input.description, parts[i], input.categoryId, shiftDate(input.date, i + offset), input.notes ?? null, purchaseId, i + 1, input.cardId ?? null],
           );
         }
         await conn.commit();
@@ -270,7 +302,9 @@ export function createRepository(pool: Pool) {
     },
 
     /** Apaga a compra parcelada inteira (todas as parcelas). */
+    /** Apaga a compra parcelada; as parcelas vão para a lixeira. */
     async deletePurchase(id: number): Promise<boolean> {
+      await moveToTrash(pool, 'purchase_id = ?', [id]);
       const [result] = await pool.query<ResultSetHeader>('DELETE FROM purchases WHERE id = ?', [id]);
       return result.affectedRows > 0;
     },
@@ -394,9 +428,10 @@ export function createRepository(pool: Pool) {
       return { launched: pending.length };
     },
 
-    async deleteTransaction(id: number): Promise<boolean> {
-      const [result] = await pool.query<ResultSetHeader>('DELETE FROM transactions WHERE id = ?', [id]);
-      return result.affectedRows > 0;
+    /** Manda o lançamento para a lixeira e devolve o id dele lá (para o "desfazer"). */
+    async deleteTransaction(id: number): Promise<number | null> {
+      const [trashId] = await moveToTrash(pool, 'id = ?', [id]);
+      return trashId ?? null;
     },
 
     // ---------- Orçamentos ----------
