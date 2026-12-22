@@ -4,10 +4,10 @@ import { IconChart, IconHome, IconList, IconPlus, IconSettings, IconTarget } fro
 
 export type Page = 'home' | 'transactions' | 'planning' | 'reports' | 'settings';
 
-export const PAGES: { id: Page; label: string; icon: ReactNode; key: string }[] = [
+export const PAGES: { id: Page; label: string; short?: string; icon: ReactNode; key: string }[] = [
   { id: 'home', label: 'Início', icon: <IconHome />, key: '1' },
-  { id: 'transactions', label: 'Lançamentos', icon: <IconList />, key: '2' },
-  { id: 'planning', label: 'Planejamento', icon: <IconTarget />, key: '3' },
+  { id: 'transactions', label: 'Lançamentos', short: 'Extrato', icon: <IconList />, key: '2' },
+  { id: 'planning', label: 'Planejamento', short: 'Planejar', icon: <IconTarget />, key: '3' },
   { id: 'reports', label: 'Relatórios', icon: <IconChart />, key: '4' },
   { id: 'settings', label: 'Ajustes', icon: <IconSettings />, key: '5' },
 ];
@@ -72,7 +72,7 @@ export function BottomNav({ page, onPage, onAdd, badges }: { page: Page; onPage:
   const render = (p: (typeof PAGES)[number]) => (
     <button key={p.id} className={`bottomnav__item ${page === p.id ? 'is-active' : ''}`} onClick={() => onPage(p.id)} aria-current={page === p.id ? 'page' : undefined}>
       {p.icon}
-      <span>{p.label}</span>
+      <span>{p.short ?? p.label}</span>
       {badges[p.id] ? <i className="bottomnav__badge">{badges[p.id]}</i> : null}
     </button>
   );

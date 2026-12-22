@@ -193,7 +193,16 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
             </div>
           )}
           {page.items.map((t) => (
-            <div key={t.id} className={`table__row table__row--${t.type}`}>
+            <div
+              key={t.id}
+              className={`table__row table__row--${t.type}`}
+              onClick={(e) => {
+                // No celular, tocar na linha abre a edição (os ícones ficam escondidos).
+                if (!window.matchMedia('(max-width: 600px)').matches) return;
+                if ((e.target as HTMLElement).closest('button, a, input, select, textarea')) return;
+                onEdit(t);
+              }}
+            >
               <span className="table__date">{dateLabel(t.date)}</span>
               <span className="table__desc">
                 <span className="table__desc-line">
@@ -202,6 +211,10 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
                   {t.recurringId && <span className="badge-soft" title="Conta fixa">fixa</span>}
                 </span>
                 <span className="table__meta muted">
+                  <span className="table__cat only-phone">
+                    <i style={{ background: t.categoryColor }} />
+                    {t.categoryName} · {dateLabel(t.date)}
+                  </span>
                   {(t.cardName || t.accountName || t.paymentMethod) && <span>{t.cardName ?? t.accountName ?? PAYMENT_LABELS[t.paymentMethod!]}</span>}
                   {t.notes && <span>{t.notes}</span>}
                 </span>

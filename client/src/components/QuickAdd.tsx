@@ -93,7 +93,7 @@ export function QuickAdd({ categories, accounts = [], onCreated }: Props) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && save()}
-          placeholder='Lançamento rápido: "cinema 60", "uber 23,50 ontem", "salário 4200"'
+          placeholder='Rápido: "mercado 50", "uber 23,50 ontem"'
           aria-label="Lançamento rápido"
           disabled={busy}
         />
