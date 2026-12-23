@@ -1,6 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Logo } from './Logo';
-import { IconChart, IconFlag, IconHome, IconList, IconLogout, IconPlus, IconSettings, IconTarget } from './Icons';
+import { IconChart, IconFlag, IconHome, IconList, IconLogout, IconMore, IconPlus, IconSettings, IconTarget } from './Icons';
 
 export type Page = 'home' | 'transactions' | 'planning' | 'goals' | 'reports' | 'settings';
 
@@ -86,21 +86,44 @@ export function Sidebar({ page, onPage, collapsed, onToggle, badges, onLogout }:
 
 /** Barra fixa embaixo (celular), com o botão de lançar no meio. */
 export function BottomNav({ page, onPage, onAdd, badges }: { page: Page; onPage: (p: Page) => void; onAdd: () => void; badges: Partial<Record<Page, number>> }) {
-  const items = PAGES.filter((p) => p.id !== 'settings');
+  const [more, setMore] = useState(false);
+  const byId = (id: Page) => PAGES.find((p) => p.id === id)!;
+  const left = [byId('home'), byId('transactions')];
+  const right = [byId('planning')];
+  const extra = [byId('goals'), byId('reports'), byId('settings')];
+  const go = (id: Page) => { setMore(false); onPage(id); };
   const render = (p: (typeof PAGES)[number]) => (
-    <button key={p.id} className={`bottomnav__item ${page === p.id ? 'is-active' : ''}`} onClick={() => onPage(p.id)} aria-current={page === p.id ? 'page' : undefined}>
+    <button key={p.id} className={`bottomnav__item ${page === p.id ? 'is-active' : ''}`} onClick={() => go(p.id)} aria-current={page === p.id ? 'page' : undefined}>
       {p.icon}
       <span>{p.short ?? p.label}</span>
       {badges[p.id] ? <i className="bottomnav__badge">{badges[p.id]}</i> : null}
     </button>
   );
+  const extraActive = extra.some((p) => p.id === page);
   return (
-    <nav className="bottomnav" aria-label="Menu">
-      {items.slice(0, 2).map(render)}
-      <button className="bottomnav__add" onClick={onAdd} aria-label="Novo lançamento">
-        <IconPlus />
-      </button>
-      {items.slice(2).map(render)}
-    </nav>
+    <>
+      {more && <div className="bottomnav__scrim" onClick={() => setMore(false)} />}
+      {more && (
+        <div className="bottomnav__sheet" role="menu">
+          {extra.map((p) => (
+            <button key={p.id} role="menuitem" className={page === p.id ? 'is-active' : ''} onClick={() => go(p.id)}>
+              {p.icon}
+              <span>{p.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <nav className="bottomnav" aria-label="Menu">
+        {left.map(render)}
+        <button className="bottomnav__add" onClick={() => { setMore(false); onAdd(); }} aria-label="Novo lançamento">
+          <IconPlus />
+        </button>
+        {right.map(render)}
+        <button className={`bottomnav__item ${extraActive || more ? 'is-active' : ''}`} onClick={() => setMore(!more)} aria-expanded={more}>
+          <IconMore />
+          <span>Mais</span>
+        </button>
+      </nav>
+    </>
   );
 }

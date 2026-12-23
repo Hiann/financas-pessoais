@@ -264,7 +264,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   .only-mobile { display: inline-grid !important; }
   .hide-mobile { display: none !important; }
   .bottomnav {
-    display: grid; grid-template-columns: repeat(6, 1fr); align-items: center;
+    display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; height: 68px; padding: 0 8px env(safe-area-inset-bottom);
     background: color-mix(in srgb, var(--bg-alt) 94%, transparent); backdrop-filter: blur(12px); border-top: 1px solid var(--border-2);
   }
@@ -603,3 +603,13 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 /* Sair no menu lateral */
 .sidebar__logout:hover { color: var(--down, #ef4444); }
 .sidebar__logout:hover .sidebar__icon { color: var(--down, #ef4444); }
+
+/* Barra de baixo: 4 abas + botão central; "Mais" abre Metas, Relatórios e Ajustes */
+.bottomnav__scrim { position: fixed; inset: 0; z-index: 55; background: rgba(0,0,0,.45); }
+.bottomnav__sheet { position: fixed; z-index: 61; right: 12px; left: 12px; bottom: calc(76px + env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px; border-radius: 18px;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: 0 16px 40px rgba(0,0,0,.45); animation: sheetUp .18s ease-out; }
+.bottomnav__sheet button { display: grid; justify-items: center; gap: 6px; padding: 14px 4px; border: 0; border-radius: 12px; background: transparent; color: var(--text-2); font: 600 12px var(--sans); cursor: pointer; }
+.bottomnav__sheet button svg { width: 22px; height: 22px; }
+.bottomnav__sheet button.is-active, .bottomnav__sheet button:active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+@keyframes sheetUp { from { opacity: 0; transform: translateY(10px); } }
