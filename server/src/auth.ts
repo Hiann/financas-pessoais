@@ -76,3 +76,14 @@ export function logout(_req: Request, res: Response) {
   res.setHeader('Set-Cookie', `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
   res.status(204).end();
 }
+
+/** Cookie de sessão válido por 1 minuto, para chamadas internas (conector MCP → API). */
+export function internalCookie() {
+  const exp = String(Date.now() + 60_000);
+  return `${COOKIE}=${exp}.${sign(exp)}`;
+}
+
+/** Compara o token do conector sem vazar tempo de comparação. */
+export function validMcpToken(token: string) {
+  return config.mcpToken.length >= 24 && safeEqual(token, config.mcpToken);
+}

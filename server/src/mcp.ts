@@ -1,0 +1,176 @@
+import type { Request, Response } from 'express';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { z } from 'zod';
+import { internalCookie, validMcpToken } from './auth.ts';
+
+/*
+ * Conector MCP: deixa o Duet (ou o Claude) ver e lançar coisas no painel.
+ * As ferramentas chamam a própria API do site, então valem as mesmas regras
+ * e validações da tela.
+ */
+
+type Category = { id: number; name: string; type: 'income' | 'expense' };
+type Account = { id: number; name: string; balance?: number };
+type Card = { id: number; name: string };
+
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const today = () => new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10); // horário de Brasília
+const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+function buildServer(base: string) {
+  async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+    const res = await fetch(`${base}/api${path}`, {
+      method: init?.method ?? 'GET',
+      headers: { 'Content-Type': 'application/json', Cookie: internalCookie() },
+      body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+    });
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!res.ok) throw new Error(data?.error ?? `Erro ${res.status}`);
+    return data as T;
+  }
+
+  function pick<T extends { id: number; name: string }>(list: T[], wanted: string, what: string): T {
+    const w = norm(wanted);
+    const hit = list.find((i) => norm(i.name) === w) ?? list.find((i) => norm(i.name).includes(w) || w.includes(norm(i.name)));
+    if (!hit) throw new Error(`Não achei ${what} "${wanted}". Opções: ${list.map((i) => i.name).join(', ') || 'nenhuma cadastrada'}.`);
+    return hit;
+  }
+
+  const ok = (text: string) => ({ content: [{ type: 'text' as const, text }] });
+  const fail = (e: unknown) => ({ content: [{ type: 'text' as const, text: (e as Error).message }], isError: true });
+  const run = <A,>(fn: (a: A) => Promise<string>) => async (a: A) => {
+    try { return ok(await fn(a)); } catch (e) { return fail(e); }
+  };
+
+  const server = new McpServer({ name: 'financas-pessoais', version: '1.0.0' });
+
+  server.registerTool('listar_contas_e_cartoes', {
+    description: 'Lista as contas (com saldo atual) e os cartões de crédito cadastrados.',
+    inputSchema: {},
+  }, run(async () => {
+    const [accounts, cards] = await Promise.all([api<Account[]>('/accounts'), api<Card[]>('/cards')]);
+    return JSON.stringify({ contas: accounts, cartoes: cards }, null, 1);
+  }));
+
+  server.registerTool('listar_categorias', {
+    description: 'Lista as categorias de despesa e de receita.',
+    inputSchema: {},
+  }, run(async () => {
+    const cats = await api<Category[]>('/categories');
+    return JSON.stringify({
+      despesa: cats.filter((c) => c.type === 'expense').map((c) => c.name),
+      receita: cats.filter((c) => c.type === 'income').map((c) => c.name),
+    });
+  }));
+
+  server.registerTool('resumo_do_mes', {
+    description: 'Resumo de um mês: quanto entrou, quanto saiu, saldo e gastos por categoria.',
+    inputSchema: { mes: z.string().regex(/^\d{4}-\d{2}$/).optional().describe('Mês no formato AAAA-MM. Padrão: mês atual.') },
+  }, run(async ({ mes }) => JSON.stringify(await api(`/summary?month=${mes ?? today().slice(0, 7)}`))));
+
+  server.registerTool('listar_lancamentos', {
+    description: 'Lista lançamentos (despesas e receitas) de um mês, com busca opcional.',
+    inputSchema: {
+      mes: z.string().regex(/^\d{4}-\d{2}$/).optional().describe('AAAA-MM. Padrão: mês atual.'),
+      busca: z.string().max(100).optional().describe('Texto para procurar na descrição.'),
+      tipo: z.enum(['despesa', 'receita']).optional(),
+    },
+  }, run(async ({ mes, busca, tipo }) => {
+    const q = new URLSearchParams({ month: mes ?? today().slice(0, 7), limit: '100' });
+    if (busca) q.set('q', busca);
+    if (tipo) q.set('type', tipo === 'despesa' ? 'expense' : 'income');
+    return JSON.stringify(await api(`/transactions?${q}`));
+  }));
+
+  server.registerTool('adicionar_lancamento', {
+    description:
+      'Registra uma despesa ou receita à vista. Para compra parcelada use adicionar_compra_parcelada. ' +
+      'Categoria, conta e cartão podem ser passados pelo nome; se não existir, a resposta lista as opções.',
+    inputSchema: {
+      tipo: z.enum(['despesa', 'receita']),
+      descricao: z.string().min(2).max(160),
+      valor: z.number().positive().describe('Valor em reais, ex.: 23.5'),
+      categoria: z.string().describe('Nome da categoria, ex.: Alimentação'),
+      data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('AAAA-MM-DD. Padrão: hoje.'),
+      forma_pagamento: z.enum(['pix', 'debito', 'credito', 'dinheiro', 'boleto']).optional(),
+      conta: z.string().optional().describe('Conta de onde saiu ou entrou o dinheiro (não usar com crédito).'),
+      cartao: z.string().optional().describe('Cartão, quando a forma de pagamento for crédito.'),
+      observacao: z.string().max(500).optional(),
+    },
+  }, run(async (a) => {
+    const cats = await api<Category[]>('/categories');
+    const type = a.tipo === 'despesa' ? 'expense' : 'income';
+    const category = pick(cats.filter((c) => c.type === type), a.categoria, `categoria de ${a.tipo}`);
+    const account = a.conta ? pick(await api<Account[]>('/accounts'), a.conta, 'a conta') : null;
+    const card = a.cartao ? pick(await api<Card[]>('/cards'), a.cartao, 'o cartão') : null;
+    const method = card ? 'credito' : a.forma_pagamento;
+    const date = a.data ?? today();
+    const { id } = await api<{ id: number }>('/transactions', {
+      method: 'POST',
+      body: {
+        description: a.descricao, amount: a.valor, categoryId: category.id, date, notes: a.observacao,
+        paymentMethod: method, cardId: card?.id, accountId: card ? null : account?.id,
+      },
+    });
+    return `Lançado (#${id}): ${a.tipo} "${a.descricao}" de ${brl(a.valor)} em ${category.name}, dia ${date.split('-').reverse().join('/')}` +
+      (card ? `, no cartão ${card.name}` : account ? `, conta ${account.name}` : '') + '.';
+  }));
+
+  server.registerTool('adicionar_compra_parcelada', {
+    description: 'Registra uma compra parcelada no cartão; cria uma parcela por mês.',
+    inputSchema: {
+      descricao: z.string().min(2).max(160),
+      valor_total: z.number().positive(),
+      parcelas: z.number().int().min(2).max(48),
+      categoria: z.string(),
+      cartao: z.string().optional(),
+      data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Data da compra. Padrão: hoje.'),
+    },
+  }, run(async (a) => {
+    const cats = await api<Category[]>('/categories');
+    const category = pick(cats.filter((c) => c.type === 'expense'), a.categoria, 'categoria de despesa');
+    const card = a.cartao ? pick(await api<Card[]>('/cards'), a.cartao, 'o cartão') : null;
+    await api('/transactions/installments', {
+      method: 'POST',
+      body: { description: a.descricao, totalAmount: a.valor_total, installments: a.parcelas, categoryId: category.id, date: a.data ?? today(), cardId: card?.id },
+    });
+    return `Compra parcelada registrada: "${a.descricao}", ${a.parcelas}x de ${brl(a.valor_total / a.parcelas)} (total ${brl(a.valor_total)})${card ? ` no ${card.name}` : ''}.`;
+  }));
+
+  server.registerTool('criar_conta', {
+    description: 'Cria uma conta (corrente, poupança ou dinheiro em espécie) com saldo inicial.',
+    inputSchema: {
+      nome: z.string().min(2).max(60),
+      tipo: z.enum(['conta', 'poupanca', 'dinheiro']).default('conta'),
+      saldo_inicial: z.number().default(0),
+    },
+  }, run(async (a) => {
+    const { id } = await api<{ id: number }>('/accounts', { method: 'POST', body: { name: a.nome, kind: a.tipo, initialBalance: a.saldo_inicial } });
+    return `Conta "${a.nome}" criada (#${id}) com saldo inicial de ${brl(a.saldo_inicial)}.`;
+  }));
+
+  server.registerTool('criar_categoria', {
+    description: 'Cria uma categoria nova de despesa ou de receita.',
+    inputSchema: { nome: z.string().min(2).max(60), tipo: z.enum(['despesa', 'receita']) },
+  }, run(async (a) => {
+    await api('/categories', { method: 'POST', body: { name: a.nome, type: a.tipo === 'despesa' ? 'expense' : 'income' } });
+    return `Categoria de ${a.tipo} "${a.nome}" criada.`;
+  }));
+
+  return server;
+}
+
+/** POST /api/mcp/:token — servidor MCP sem estado (Streamable HTTP). */
+export async function mcpHandler(req: Request, res: Response) {
+  if (!validMcpToken(String(req.params.token ?? ''))) return void res.status(404).json({ error: 'Rota não encontrada' });
+  if (req.method !== 'POST') return void res.status(405).set('Allow', 'POST').json({ error: 'Use POST' });
+  const proto = (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0] ?? req.protocol;
+  const base = `${proto}://${req.headers['x-forwarded-host'] ?? req.headers.host}`;
+  const server = buildServer(base);
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  res.on('close', () => { transport.close(); server.close(); });
+  await server.connect(transport);
+  await transport.handleRequest(req, res, req.body);
+}

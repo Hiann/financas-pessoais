@@ -187,3 +187,9 @@ npm start       # a API passa a entregar o painel também
 ## Licença
 
 MIT. Feito por [Hiann Alexander](https://github.com/Hiann).
+
+## Conector MCP (Duet / Claude)
+
+O painel tem um servidor MCP em `POST /api/mcp/<MCP_TOKEN>`, com ferramentas para ver o resumo do mês, listar lançamentos, contas e categorias, lançar despesas e receitas, registrar compras parceladas e criar contas e categorias. As ferramentas chamam a própria API, então valem as mesmas validações da tela.
+
+Para ligar, crie a variável `MCP_TOKEN` (no mínimo 24 caracteres aleatórios) e adicione `https://<seu-domínio>/api/mcp/<MCP_TOKEN>` como conector personalizado no Claude. Sem a variável, o endereço responde 404.

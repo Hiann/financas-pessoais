@@ -10,6 +10,8 @@ export const config = {
   /** Se definida, o painel pede essa senha para entrar. Deixe vazia para uso só no seu computador. */
   appPassword: process.env.APP_PASSWORD ?? '',
   sessionSecret: process.env.SESSION_SECRET ?? '',
+  // Token secreto que vai no endereço do conector MCP (Duet / Claude). Vazio = conector desligado.
+  mcpToken: process.env.MCP_TOKEN ?? '',
   db: {
     // Ex.: postgres://usuario:senha@localhost:5433/financas
     url: process.env.DATABASE_URL ?? 'postgres://financas:financas123@localhost:5433/financas',

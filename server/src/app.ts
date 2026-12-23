@@ -13,6 +13,7 @@ import { extrasRouter } from './routes/extras.ts';
 import { accountsRouter } from './routes/accounts.ts';
 import { createAccounts } from './db/accounts.ts';
 import { createExtras, ExtrasError } from './db/extras.ts';
+import { mcpHandler } from './mcp.ts';
 import { authRequired, checkSession, login, logout, requireAuth } from './auth.ts';
 
 export function createApp(pool: Pool, repo: Repository) {
@@ -40,6 +41,8 @@ export function createApp(pool: Pool, repo: Repository) {
   app.get('/api/session', (req, res) => res.json({ required: authRequired(), authenticated: checkSession(req, res) }));
   app.post('/api/login', login);
   app.post('/api/logout', logout);
+  // Conector MCP: protegido pelo token secreto no próprio endereço.
+  app.all('/api/mcp/:token', mcpHandler);
   app.use('/api', requireAuth);
 
   // Rotas de extras antes das de lançamentos: /transactions/bulk e /transactions/:id/receipt.
