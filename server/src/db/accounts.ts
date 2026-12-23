@@ -118,7 +118,8 @@ export function createAccounts(pool: Pool) {
       const items: UpcomingItem[] = [];
 
       const [bills] = await pool.query<RowDataPacket[]>(
-        `SELECT r.id, r.description, r.amount, r.day_of_month AS day, c.type, c.name AS categoryName, c.color AS categoryColor
+        `SELECT r.id, r.description, r.amount, r.day_of_month AS day, c.type, c.name AS categoryName, c.color AS categoryColor,
+                to_char(r.created_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS since
          FROM recurring_bills r JOIN categories c ON c.id = r.category_id`,
       );
       for (const month of months) {
@@ -129,7 +130,8 @@ export function createAccounts(pool: Pool) {
         const done = new Set(launched.map((l) => l.id));
         for (const b of bills) {
           const date = dayInMonth(month, b.day);
-          if (done.has(b.id) || date < from || date > until) continue;
+          // Vencimento anterior ao cadastro não conta como atrasado: a conta começa no mês seguinte.
+          if (done.has(b.id) || date < from || date > until || date < b.since) continue;
           items.push({ kind: 'recurring', id: b.id, month, date, description: b.description, amount: Number(b.amount), type: b.type, categoryName: b.categoryName, categoryColor: b.categoryColor });
         }
       }

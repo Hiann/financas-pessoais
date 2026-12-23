@@ -22,7 +22,7 @@ interface Props {
 /** Avisos em frases curtas, do mais urgente para o menos. */
 export function Alerts({ month, summary, installments, recurring, onFilterCategory, onLaunchRecurring, onOpenRecurring }: Props) {
   const alerts: Alert[] = [];
-  const pending = recurring.filter((r) => !r.launched);
+  const pending = recurring.filter((r) => !r.launched && !r.startsLater);
 
   for (const c of summary.byCategory) {
     if (c.type !== 'expense' || !c.budget) continue;

@@ -88,3 +88,17 @@ describe('quitação', () => {
     assert.equal((await repo.setPaid(first.id, null))!.paidAt, null);
   });
 });
+
+describe('fixo cadastrado depois do vencimento', () => {
+  it('não aparece como atrasado e só começa no mês seguinte; dá para registrar que já pagou', async () => {
+    const day = Number(today.slice(8));
+    if (day === 1) return; // não há dia anterior no mês
+    const r = await repo.createRecurring({ description: 'Academia', amount: 129, categoryId: lazer, dayOfMonth: day - 1 });
+    assert.ok(!(await accounts.upcoming(7)).some((i) => i.kind === 'recurring' && i.id === r.id));
+    const month = today.slice(0, 7);
+    const item = (await repo.listRecurring(month)).find((x) => x.id === r.id)!;
+    assert.equal(item.startsLater, true);
+    assert.equal((await repo.launchRecurring(month)).launched, 0); // "lançar pendentes" pula
+    assert.equal((await repo.launchRecurring(month, [r.id], null, today)).launched, 1); // "já paguei" lança
+  });
+});

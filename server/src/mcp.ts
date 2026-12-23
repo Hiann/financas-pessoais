@@ -32,7 +32,8 @@ e use editar_lancamento com o id; para desfazer, apagar_lancamento (vai para a l
 Despesas têm status: paidAt preenchido = quitada naquela data; vazio = a pagar (parcelas e datas futuras nascem a pagar).
 Quando o usuário disser que pagou ou quitou algo, ache o lançamento e use quitar_lancamento; se errou, desfazer_quitacao.
 Se a resposta de um lançamento trouxer aviso de limite, repita o aviso ao usuário.
-Gastos que se repetem todo mês (academia, aluguel, assinaturas) vão em criar_gasto_fixo.
+Gastos que se repetem todo mês (academia, aluguel, assinaturas) vão em criar_gasto_fixo. Se o dia de vencimento deste mês já passou,
+pergunte se este mês já foi pago; se sim, chame pagar_gasto_fixo. Fixo cadastrado depois do vencimento só começa a cobrar no mês seguinte.
 Sempre diga ao usuário o que foi feito.`;
 
 function buildServer(base: string) {
@@ -74,7 +75,7 @@ function buildServer(base: string) {
     } catch { return ''; }
   }
 
-  const server = new McpServer({ name: 'financas-pessoais', version: '1.3.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'financas-pessoais', version: '1.4.0' }, { instructions: INSTRUCTIONS });
 
   server.registerTool('listar_contas_e_cartoes', {
     description: 'Lista as contas (com saldo atual) e os cartões de crédito cadastrados.',
@@ -273,6 +274,23 @@ function buildServer(base: string) {
     const c = pick(cats, a.categoria, 'a categoria');
     await api('/recurring', { method: 'POST', body: { description: a.descricao, amount: a.valor, categoryId: c.id, dayOfMonth: a.dia, kind: a.tipo } });
     return `${a.tipo === 'assinatura' ? 'Assinatura' : 'Gasto fixo'} "${a.descricao}" cadastrado: ${brl(a.valor)} todo dia ${a.dia}, em ${c.name}.`;
+  }));
+
+  server.registerTool('pagar_gasto_fixo', {
+    description:
+      'Registra que um gasto fixo ou assinatura foi pago num mês (lança a despesa, já quitada, ligada ao fixo). ' +
+      'Use quando o usuário disser que já pagou, inclusive logo depois de cadastrar um fixo cujo dia já passou.',
+    inputSchema: {
+      descricao: z.string().describe('Nome do gasto fixo, ex.: Academia'),
+      mes: z.string().regex(/^\d{4}-\d{2}$/).optional().describe('AAAA-MM. Padrão: mês atual.'),
+    },
+  }, run(async (a) => {
+    const month = a.mes ?? today().slice(0, 7);
+    const items = await api<{ id: number; description: string; amount: number; launched: boolean }[]>(`/recurring?month=${month}`);
+    const r = pick(items.map((i) => ({ ...i, name: i.description })), a.descricao, 'o gasto fixo');
+    if (r.launched) return `"${r.description}" já está registrado como pago em ${month.split('-').reverse().join('/')}.`;
+    await api(`/recurring/${r.id}/pay`, { method: 'POST', body: { month } });
+    return `Pagamento de "${r.description}" (${brl(r.amount)}) registrado em ${month.split('-').reverse().join('/')}.`;
   }));
 
   server.registerTool('criar_conta', {

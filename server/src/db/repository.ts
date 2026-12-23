@@ -393,16 +393,22 @@ export function createRepository(pool: Pool) {
     async listRecurring(month: string) {
       const [start, end] = monthRange(month);
       const [rows] = await pool.query<RowDataPacket[]>(
-        `SELECT r.id, r.description, r.amount, r.category_id AS categoryId, r.day_of_month AS dayOfMonth, r.kind,
+        `SELECT r.id, r.description, r.amount, r.category_id AS categoryId, r.day_of_month AS dayOfMonth, r.kind, to_char(r.created_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS since,
                 c.name AS categoryName, c.color AS categoryColor, c.type,
                 (SELECT t.id FROM transactions t WHERE t.recurring_id = r.id AND t.date >= ? AND t.date < ? LIMIT 1) AS transactionId
          FROM recurring_bills r JOIN categories c ON c.id = r.category_id
          ORDER BY r.day_of_month, r.description`,
         [start, end],
       );
-      return (rows as RowDataPacket[]).map((r) => ({ ...r, launched: r.transactionId !== null })) as {
+      const [y, m] = month.split('-').map(Number);
+      const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      // Cadastrada depois do vencimento deste mês (ou num mês posterior): só começa a cobrar no próximo.
+      return (rows as RowDataPacket[]).map(({ since, ...r }) => {
+        const due = `${month}-${String(Math.min(r.dayOfMonth, last)).padStart(2, '0')}`;
+        return { ...r, launched: r.transactionId !== null, startsLater: r.transactionId === null && due < since };
+      }) as {
         id: number; description: string; amount: number; categoryId: number; dayOfMonth: number;
-        categoryName: string; categoryColor: string; type: EntryType; transactionId: number | null; launched: boolean; kind: 'fixa' | 'assinatura';
+        categoryName: string; categoryColor: string; type: EntryType; transactionId: number | null; launched: boolean; kind: 'fixa' | 'assinatura'; startsLater: boolean;
       }[];
     },
 
@@ -433,7 +439,8 @@ export function createRepository(pool: Pool) {
     /** Lança no mês as contas fixas que ainda não foram lançadas (todas ou só as indicadas). */
     /** paidOn: data em que foi paga de verdade ("Paguei" antes do vencimento entra com a data de hoje). */
     async launchRecurring(month: string, ids?: number[], accountId: number | null = null, paidOn?: string) {
-      const pending = (await this.listRecurring(month)).filter((r) => !r.launched && (!ids || ids.includes(r.id)));
+      // Sem ids ("lançar pendentes"), pula as que ainda não começaram; com id, lança mesmo assim (ex.: já pagou este mês).
+      const pending = (await this.listRecurring(month)).filter((r) => !r.launched && (ids ? ids.includes(r.id) : !r.startsLater));
       const [y, m] = month.split('-').map(Number);
       const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
       for (const r of pending) {

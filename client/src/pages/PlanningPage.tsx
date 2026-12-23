@@ -31,7 +31,7 @@ const INTRO: Record<Tab, string> = {
 
 export function PlanningPage(p: Props) {
   const [tab, setTab] = useTab<Tab>('planning', 'recurring', TABS);
-  const pending = p.recurring.filter((r) => !r.launched).length;
+  const pending = p.recurring.filter((r) => !r.launched && !r.startsLater).length;
   return (
     <div className="page">
       <Tabs

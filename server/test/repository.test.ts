@@ -164,6 +164,8 @@ describe('compras parceladas', () => {
 describe('contas fixas', () => {
   it('lança só as pendentes e não duplica', async () => {
     const r = await repo.createRecurring({ description: 'Aluguel', amount: 1000, categoryId: lazer, dayOfMonth: 31 });
+    // Cadastrada antes do mês testado (senão o mês seria "antes do cadastro" e não contaria como pendente).
+    await pool.query("UPDATE recurring_bills SET created_at = '2026-01-01' WHERE id = ?", [r.id]);
     let list = await repo.listRecurring('2026-02');
     assert.equal(list.find((x) => x.id === r.id)!.launched, false);
     assert.equal((await repo.launchRecurring('2026-02')).launched, 1);

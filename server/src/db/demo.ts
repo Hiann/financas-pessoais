@@ -87,6 +87,8 @@ export async function loadDemo(pool: Pool): Promise<number> {
     const r = await repo.createRecurring({ description, amount, categoryId: id(category), dayOfMonth });
     await pool.query('UPDATE transactions SET recurring_id = ? WHERE description = ? AND category_id = ?', [r.id, description, id(category)]);
   }
+  // Exemplo: as contas fixas "existem" há um ano, então nada aparece como "começa no mês que vem".
+  await pool.query("UPDATE recurring_bills SET created_at = NOW() - INTERVAL '1 year'");
 
   // Compras parceladas: uma antiga ainda correndo, uma do mês passado e uma de agora que só começa a cobrar no mês que vem.
   const purchases = [

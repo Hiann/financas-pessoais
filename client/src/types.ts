@@ -95,6 +95,8 @@ export interface RecurringBill {
   transactionId: number | null;
   launched: boolean;
   kind: RecurringKind;
+  /** Cadastrada depois do vencimento deste mês: começa a cobrar no próximo. */
+  startsLater: boolean;
 }
 export interface RecurringInput {
   description: string;

@@ -23,7 +23,7 @@ export function RecurringManager({ month, items, categories, onChange }: Props) 
   const [day, setDay] = useState('5');
   const [kind, setKind] = useState<RecurringKind>('fixa');
   const [error, setError] = useState<string | null>(null);
-  const pending = items.filter((i) => !i.launched);
+  const pending = items.filter((i) => !i.launched && !i.startsLater);
   const totalOf = (k: RecurringKind) => items.filter((i) => i.kind === k && i.type === 'expense').reduce((s, i) => s + i.amount, 0);
   const fixos = totalOf('fixa');
   const assinaturas = totalOf('assinatura');
@@ -77,7 +77,7 @@ export function RecurringManager({ month, items, categories, onChange }: Props) 
       </div>
       <div className="rec__summary">
         <span>
-          {monthLabel(month)}: <strong>{items.length - pending.length}</strong> de <strong>{items.length}</strong> lançadas
+          {monthLabel(month)}: <strong>{items.filter((i) => i.launched).length}</strong> de <strong>{items.length - items.filter((i) => i.startsLater).length}</strong> lançadas
         </span>
         <button className="btn btn--primary btn--sm" disabled={pending.length === 0} onClick={() => launch()}>
           Lançar {pending.length || ''} pendente{pending.length === 1 ? '' : 's'}
@@ -97,6 +97,10 @@ export function RecurringManager({ month, items, categories, onChange }: Props) 
             <strong className={r.type === 'income' ? 'is-income' : ''}>{money(r.amount)}</strong>
             {r.launched ? (
               <span className="rec__status">✓ lançada</span>
+            ) : r.startsLater ? (
+              <button className="alert__btn" onClick={() => launch([r.id])} title="Começa no mês que vem. Clique se já pagou este mês.">
+                já paguei este mês
+              </button>
             ) : (
               <button className="alert__btn" onClick={() => launch([r.id])}>
                 lançar

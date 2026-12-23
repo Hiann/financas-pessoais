@@ -17,7 +17,7 @@ const Money = ({ value }: { value: number }) => <>{money(useCountUp(value))}</>;
 
 /** Quanto dá para gastar por dia até o fim do mês sem ficar no vermelho. */
 export function dailyAllowance(month: string, summary: MonthSummary, recurring: RecurringBill[]) {
-  const pendingFixed = recurring.filter((r) => !r.launched && r.type === 'expense').reduce((s, r) => s + r.amount, 0);
+  const pendingFixed = recurring.filter((r) => !r.launched && !r.startsLater && r.type === 'expense').reduce((s, r) => s + r.amount, 0);
   const available = summary.balance - pendingFixed;
   const now = currentMonth();
   if (month < now) return { kind: 'past' as const, available };
