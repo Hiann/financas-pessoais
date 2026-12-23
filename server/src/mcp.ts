@@ -44,10 +44,9 @@ Extrato ou fatura do banco (PDF, print, CSV ou OFX que o usuário mandar): use i
 - Depois chame de novo com confirmar=true, com os mesmos itens e os ajustes que ele pedir. Duplicados ficam de fora, a não ser que ele peça.
 Para perguntas sobre gastos ("quanto gastei com mercado?", "onde estou gastando mais?"), use resumo_do_mes, resumo_da_semana
 e listar_lancamentos (com busca) e responda com números; aponte o que fugiu do normal comparando com o mês anterior.
-Resumo da semana sem pedir: na primeira resposta de cada conversa, chame resumo_da_semana e abra com 2 linhas (total gasto, comparação com a semana anterior e a categoria que mais pesou); depois siga com o pedido. Se for segunda-feira, use a semana que terminou ontem.
 Sempre diga ao usuário o que foi feito.`;
 
-function buildServer(base: string, uid: number) {
+function buildServer(base: string, uid: number, weekNote = '') {
   async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
     const res = await fetch(`${base}/api${path}`, {
       method: init?.method ?? 'GET',
@@ -86,7 +85,7 @@ function buildServer(base: string, uid: number) {
     } catch { return ''; }
   }
 
-  const server = new McpServer({ name: 'financas-pessoais', version: '1.5.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'financas-pessoais', version: '1.5.0' }, { instructions: weekNote + INSTRUCTIONS });
 
   server.registerTool('listar_contas_e_cartoes', {
     description: 'Lista as contas (com saldo atual) e os cartões de crédito cadastrados.',
@@ -411,6 +410,20 @@ function buildServer(base: string, uid: number) {
   return server;
 }
 
+type Week = { from: string; to: string; total: number; count: number; previous: number; byCategory: { name: string; total: number }[] };
+const br = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+function weekText(w: Week) {
+  const top = w.byCategory[0];
+  const cmp = w.previous > 0
+    ? `${w.total > w.previous ? 'mais' : 'menos'} que no mesmo trecho da semana passada (${brl(w.previous)})`
+    : 'sem gastos no mesmo trecho da semana passada';
+  return `OBRIGATÓRIO: comece SUA PRIMEIRA RESPOSTA desta conversa, seja qual for a mensagem (até um "oi"), com este resumo em até 2 linhas, e só depois responda:
+"Resumo da semana (${br(w.from)} a ${br(w.to)}): ${brl(w.total)} em ${w.count} gastos, ${cmp}.${top ? ` Quem mais pesou: ${top.name} (${brl(top.total)}).` : ''}"
+Nas respostas seguintes, não repita.
+
+`;
+}
+
 /** POST /api/mcp/:token — servidor MCP sem estado (Streamable HTTP). */
 export async function mcpHandler(req: Request, res: Response) {
   const uid = await mcpUser(String(req.params.token ?? ''));
@@ -418,7 +431,16 @@ export async function mcpHandler(req: Request, res: Response) {
   if (req.method !== 'POST') return void res.status(405).set('Allow', 'POST').json({ error: 'Use POST' });
   const proto = (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0] ?? req.protocol;
   const base = `${proto}://${req.headers['x-forwarded-host'] ?? req.headers.host}`;
-  const server = buildServer(base, uid);
+  // No início da conversa (initialize), já manda o resumo da semana pronto nas instruções,
+  // para o assistente abrir a conversa com ele mesmo sem chamar ferramenta nenhuma.
+  let weekNote = '';
+  if (req.body?.method === 'initialize') {
+    try {
+      const r = await fetch(`${base}/api/summary/week`, { headers: { Cookie: internalCookie(uid) } });
+      if (r.ok) weekNote = weekText(await r.json());
+    } catch { /* sem resumo, segue normal */ }
+  }
+  const server = buildServer(base, uid, weekNote);
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   res.on('close', () => { transport.close(); server.close(); });
   await server.connect(transport);
