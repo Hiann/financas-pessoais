@@ -706,3 +706,14 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   .modal .field textarea { height: 54px; padding-top: 8px; }
   .modal .btn { height: 42px; }
 }
+
+/* Celular: pop-up centralizado na tela; título fixo no lugar (não flutua por cima dos campos) */
+@media (max-width: 720px) {
+  .modal, .modal--wide { margin: auto !important; max-height: 78dvh !important; }
+  .modal[open] { animation: modal-pop .22s var(--ease) !important; }
+  .modal__box { max-height: 78dvh !important; }
+  .modal__box::before { display: none !important; }
+  .modal__header { position: static !important; padding: 8px 0 10px !important; margin-bottom: 10px !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--text-1) 8%, transparent); }
+}
+@keyframes modal-pop { from { opacity: 0; transform: translateY(12px) scale(.97); } }
