@@ -589,3 +589,17 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .rec__name .badge-soft { margin-left: 6px; }
 @media (max-width: 720px) { .rec__totals { grid-template-columns: 1fr 1fr; } .rec__totals .is-total { grid-column: 1 / -1; } }
 @media (max-width: 600px) { .bottomnav__item { font-size: 10.5px; } .bottomnav__item span { white-space: nowrap; } }
+
+/* Menu de baixar (PDF / Excel / CSV) */
+.export { position: relative; }
+.export__menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 200px; padding: 6px; display: grid; gap: 2px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.35); }
+.export__menu button, .export__menu a { all: unset; cursor: pointer; display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--text-1); }
+.export__menu small { font-weight: 400; color: var(--text-3); font-size: 11px; }
+.export__menu button:hover, .export__menu a:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.export__menu button:disabled { opacity: .5; cursor: progress; }
+
+/* Sair no menu lateral */
+.sidebar__logout:hover { color: var(--down, #ef4444); }
+.sidebar__logout:hover .sidebar__icon { color: var(--down, #ef4444); }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api/client';
-import { IconEye, IconEyeOff, IconLogout, IconMoon, IconPlus, IconSettings, IconSun } from './components/Icons';
+import { IconEye, IconEyeOff, IconMoon, IconPlus, IconSettings, IconSun } from './components/Icons';
 import { LogoMark } from './components/Logo';
 import { Login } from './components/Login';
 import { Modal } from './components/Modal';
@@ -181,7 +181,7 @@ function Dashboard({ authRequired, onLogout }: { authRequired: boolean; onLogout
 
   return (
     <div className={`app ${collapsed ? 'app--mini' : ''}`}>
-      <Sidebar page={page} onPage={setPage} collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} badges={badges} />
+      <Sidebar page={page} onPage={setPage} collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} badges={badges} onLogout={authRequired ? onLogout : undefined} />
 
       <div className="app__main">
         <header className="topbar">
@@ -205,11 +205,6 @@ function Dashboard({ authRequired, onLogout }: { authRequired: boolean; onLogout
             <button className="icon-btn icon-btn--soft only-mobile" onClick={() => setPage('settings')} aria-label="Ajustes">
               <IconSettings />
             </button>
-            {authRequired && (
-              <button className="icon-btn icon-btn--soft" onClick={onLogout} title="Sair" aria-label="Sair">
-                <IconLogout />
-              </button>
-            )}
             <button className="btn btn--primary hide-mobile" onClick={() => setModal({ kind: 'create' })} title="Novo lançamento (N)">
               <IconPlus /> Lançar
             </button>

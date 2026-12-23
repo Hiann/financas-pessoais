@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Logo } from './Logo';
-import { IconChart, IconFlag, IconHome, IconList, IconPlus, IconSettings, IconTarget } from './Icons';
+import { IconChart, IconFlag, IconHome, IconList, IconLogout, IconPlus, IconSettings, IconTarget } from './Icons';
 
 export type Page = 'home' | 'transactions' | 'planning' | 'goals' | 'reports' | 'settings';
 
@@ -19,6 +19,7 @@ interface Props {
   collapsed: boolean;
   onToggle: () => void;
   badges: Partial<Record<Page, number>>;
+  onLogout?: () => void;
 }
 
 function NavItem({ p, active, onPage, badge, i }: { p: (typeof PAGES)[number]; active: boolean; onPage: (p: Page) => void; badge?: number; i: number }) {
@@ -41,11 +42,20 @@ function NavItem({ p, active, onPage, badge, i }: { p: (typeof PAGES)[number]; a
 }
 
 /** Menu lateral (computador): 4 páginas e Ajustes embaixo. Recolhe para só os ícones. */
-export function Sidebar({ page, onPage, collapsed, onToggle, badges }: Props) {
+export function Sidebar({ page, onPage, collapsed, onToggle, badges, onLogout }: Props) {
+  const ref = useRef<HTMLElement>(null);
+  // Rolar o mouse em cima do menu não rola a página de trás.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const stop = (e: WheelEvent) => e.preventDefault();
+    el.addEventListener('wheel', stop, { passive: false });
+    return () => el.removeEventListener('wheel', stop);
+  }, []);
   const main = PAGES.filter((p) => p.id !== 'settings');
   const settings = PAGES.find((p) => p.id === 'settings')!;
   return (
-    <aside className={`sidebar ${collapsed ? 'is-collapsed' : ''}`} aria-label="Menu">
+    <aside ref={ref} className={`sidebar ${collapsed ? 'is-collapsed' : ''}`} aria-label="Menu">
       <div className="sidebar__top">
         <Logo hideTextClass="sidebar__label" />
       </div>
@@ -56,6 +66,13 @@ export function Sidebar({ page, onPage, collapsed, onToggle, badges }: Props) {
       </nav>
       <div className="sidebar__bottom">
         <NavItem p={settings} i={main.length} active={page === 'settings'} onPage={onPage} />
+        {onLogout && (
+          <button className="sidebar__item sidebar__logout" onClick={onLogout} title="Sair" style={{ ['--i' as string]: main.length + 1 }}>
+            <span className="sidebar__icon"><IconLogout /></span>
+            <span className="sidebar__label">Sair</span>
+            <span className="sidebar__tip" aria-hidden>Sair</span>
+          </button>
+        )}
         <button className="sidebar__toggle" onClick={onToggle} aria-label={collapsed ? 'Abrir menu' : 'Recolher menu'} title={collapsed ? 'Abrir menu' : 'Recolher menu'}>
           <svg className="sidebar__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M15 6l-6 6 6 6" />

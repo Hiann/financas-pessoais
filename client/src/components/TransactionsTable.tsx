@@ -81,6 +81,20 @@ function InlineEdit({ value, display, onSave, className, numeric }: { value: str
 
 export function TransactionsTable({ month, page, categories, filters, onFilters, onEdit, onCreate, onChange, compact = false }: Props) {
   const toast = useToast();
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const runExport = async (kind: 'pdf' | 'xlsx') => {
+    setExporting(true);
+    try {
+      const { exportPdf, exportExcel } = await import('../utils/exportFiles');
+      await (kind === 'pdf' ? exportPdf : exportExcel)(month, filters);
+      setExportOpen(false);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Não deu para gerar o arquivo', 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
   const set = (patch: Partial<Filters>) => onFilters({ ...filters, page: 1, ...patch });
   const pages = page ? Math.max(1, Math.ceil(page.total / page.limit)) : 1;
   const visibleCategories = categories.filter((c) => filters.type === 'all' || c.type === filters.type);
@@ -171,9 +185,18 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
               <IconSearch />
               <input id="busca" value={filters.search} onChange={(e) => set({ search: e.target.value })} placeholder="Buscar  (tecla /)" />
             </label>
-            <a className="btn btn--ghost" href={api.exportUrl(month, filters)} download>
-              <IconDownload /> CSV
-            </a>
+            <div className="export">
+              <button className="btn btn--ghost" onClick={() => setExportOpen((o) => !o)} aria-expanded={exportOpen}>
+                <IconDownload /> Baixar
+              </button>
+              {exportOpen && (
+                <div className="export__menu" role="menu" onMouseLeave={() => setExportOpen(false)}>
+                  <button role="menuitem" disabled={exporting} onClick={() => runExport('pdf')}>PDF <small>relatório do mês</small></button>
+                  <button role="menuitem" disabled={exporting} onClick={() => runExport('xlsx')}>Excel <small>planilha .xlsx</small></button>
+                  <a role="menuitem" href={api.exportUrl(month, filters)} download onClick={() => setExportOpen(false)}>CSV <small>texto simples</small></a>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
