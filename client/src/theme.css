@@ -487,3 +487,35 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 }
 .password__toggle:hover { color: var(--text); background: var(--surface-2); }
 .password__toggle svg { width: 18px; height: 18px; }
+
+/* Tela de entrada (v2) */
+.login {
+  position: relative; overflow: hidden; isolation: isolate;
+  background:
+    radial-gradient(600px 400px at 50% 30%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    var(--bg);
+}
+.login::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; opacity: .5;
+  background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(circle at 50% 40%, #000 0, transparent 65%);
+}
+.login__box {
+  width: min(400px, 100%); gap: 22px; padding: 40px 36px 32px; border-radius: 20px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 30px 80px -30px rgba(0,0,0,.6), 0 0 0 1px var(--border);
+  animation: login-in .5s var(--ease) both;
+}
+.login__head { display: grid; justify-items: center; text-align: center; gap: 6px; }
+.login__mark { display: grid; margin-bottom: 10px; filter: drop-shadow(0 10px 24px color-mix(in srgb, var(--accent) 45%, transparent)); }
+.login__head h1 { font-size: 22px; font-weight: 700; letter-spacing: -.01em; margin: 0; }
+.login__head .login__hint { margin: 0; font-size: 14px; }
+.login__box .field > span { font-size: 13px; }
+.login__box .password input { height: 48px; font-size: 16px; border-radius: 12px; }
+.login__box .password input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); outline: none; }
+.login__box .btn--primary { height: 48px; justify-content: center; font-size: 15px; font-weight: 600; border-radius: 12px; }
+.login__box .form__error { text-align: center; margin: -8px 0 0; }
+@keyframes login-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (max-width: 600px) { .login__box { padding: 32px 22px 26px; } }

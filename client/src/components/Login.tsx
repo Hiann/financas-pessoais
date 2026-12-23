@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/client';
-import { Logo } from './Logo';
+import { LogoMark } from './Logo';
 import { IconEye, IconEyeOff } from './Icons';
 
 export function Login({ onDone }: { onDone: () => void }) {
@@ -27,8 +27,11 @@ export function Login({ onDone }: { onDone: () => void }) {
   return (
     <div className="login">
       <form className="login__box card" onSubmit={submit}>
-        <Logo />
-        <p className="login__hint">Acesso protegido. Digite sua senha para entrar.</p>
+        <div className="login__head">
+          <span className="login__mark"><LogoMark size={52} /></span>
+          <h1>Finanças pessoais</h1>
+          <p className="login__hint">Digite sua senha para entrar.</p>
+        </div>
         <label className="field">
           <span>Senha</span>
           <span className="password">
