@@ -57,6 +57,20 @@ export function transactionsRouter(repo: Repository) {
     res.json(item);
   });
 
+  // Quitar (body opcional { date: 'AAAA-MM-DD' }) ou desfazer a quitação.
+  router.post('/:id/paid', async (req, res) => {
+    const date = req.body?.date;
+    if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return void res.status(400).json({ error: 'Data inválida' });
+    const item = await repo.setPaid(Number(req.params.id), date ?? new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10));
+    if (!item) return void res.status(404).json({ error: 'Lançamento não encontrado' });
+    res.json(item);
+  });
+  router.delete('/:id/paid', async (req, res) => {
+    const item = await repo.setPaid(Number(req.params.id), null);
+    if (!item) return void res.status(404).json({ error: 'Lançamento não encontrado' });
+    res.json(item);
+  });
+
   router.delete('/:id', async (req, res) => {
     const trashId = await repo.deleteTransaction(Number(req.params.id));
     if (!trashId) return void res.status(404).json({ error: 'Lançamento não encontrado' });

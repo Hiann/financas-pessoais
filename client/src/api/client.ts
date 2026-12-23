@@ -89,6 +89,8 @@ export const api = {
   updateRecurring: (id: number, data: RecurringInput) => request<unknown>(`/recurring/${id}`, json('PUT', data)),
   deleteRecurring: (id: number) => request<void>(`/recurring/${id}`, { method: 'DELETE' }),
   launchRecurring: (month: string, ids?: number[]) => request<{ launched: number }>('/recurring/launch', json('POST', { month, ids })),
+  setPaid: (id: number, date?: string) => request<Transaction>(`/transactions/${id}/paid`, json('POST', date ? { date } : {})),
+  unsetPaid: (id: number) => request<Transaction>(`/transactions/${id}/paid`, { method: 'DELETE' }),
   summary: (month: string) => request<MonthSummary>(`/summary?month=${month}`),
   monthly: (end: string, months = 12) => request<MonthTotals[]>(`/summary/monthly?end=${end}&months=${months}`),
   setBudget: (categoryId: number, month: string, amount: number) => request<unknown>('/budgets', json('PUT', { categoryId, month, amount })),

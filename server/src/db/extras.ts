@@ -336,8 +336,9 @@ export function createExtras(pool: Pool) {
           const type = types.get(it.categoryId);
           if (!type) throw new ExtrasError(400, `Categoria ${it.categoryId} não existe`);
           await conn.query(
-            'INSERT INTO transactions (description, amount, type, category_id, date, notes, account_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [it.description, it.amount, type, it.categoryId, it.date, it.notes ?? null, accountId],
+            'INSERT INTO transactions (description, amount, type, category_id, date, notes, account_id, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            // Extrato do banco: o que saiu já foi pago.
+            [it.description, it.amount, type, it.categoryId, it.date, it.notes ?? null, accountId, type === 'expense' ? it.date : null],
           );
         }
         await conn.commit();

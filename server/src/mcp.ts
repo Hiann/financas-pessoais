@@ -29,6 +29,8 @@ Antes de lançar qualquer coisa, confirme com o usuário tudo o que faltar ou es
 Depois mostre um resumo e só chame adicionar_lancamento quando ele confirmar.
 Para corrigir algo lançado errado (nome, valor, categoria, data, conta), ache o lançamento com listar_lancamentos
 e use editar_lancamento com o id; para desfazer, apagar_lancamento (vai para a lixeira e pode ser restaurado no painel).
+Despesas têm status: paidAt preenchido = quitada naquela data; vazio = a pagar (parcelas e datas futuras nascem a pagar).
+Quando o usuário disser que pagou ou quitou algo, ache o lançamento e use quitar_lancamento; se errou, desfazer_quitacao.
 Sempre diga ao usuário o que foi feito.`;
 
 function buildServer(base: string) {
@@ -57,7 +59,7 @@ function buildServer(base: string) {
     try { return ok(await fn(a)); } catch (e) { return fail(e); }
   };
 
-  const server = new McpServer({ name: 'financas-pessoais', version: '1.1.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'financas-pessoais', version: '1.2.0' }, { instructions: INSTRUCTIONS });
 
   server.registerTool('listar_contas_e_cartoes', {
     description: 'Lista as contas (com saldo atual) e os cartões de crédito cadastrados.',
@@ -197,6 +199,25 @@ function buildServer(base: string) {
     if (!changed.length) throw new Error('Nada para mudar: diga qual campo corrigir.');
     await api(`/transactions/${a.id}`, { method: 'PUT', body });
     return `Lançamento #${a.id} ("${t.description}") corrigido: ${changed.join(', ')}.`;
+  }));
+
+  server.registerTool('quitar_lancamento', {
+    description: 'Marca uma despesa como quitada (paga). Ela continua contando como gasto, mas sai da lista do que vence.',
+    inputSchema: {
+      id: z.number().int().positive(),
+      data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Dia em que foi quitada, AAAA-MM-DD. Padrão: hoje.'),
+    },
+  }, run(async ({ id, data }) => {
+    const t = await api<{ description: string; amount: number; paidAt: string }>(`/transactions/${id}/paid`, { method: 'POST', body: data ? { date: data } : {} });
+    return `"${t.description}" (${brl(t.amount)}) marcado como quitado em ${String(t.paidAt).slice(0, 10).split('-').reverse().join('/')}.`;
+  }));
+
+  server.registerTool('desfazer_quitacao', {
+    description: 'Volta uma despesa quitada para "a pagar".',
+    inputSchema: { id: z.number().int().positive() },
+  }, run(async ({ id }) => {
+    const t = await api<{ description: string }>(`/transactions/${id}/paid`, { method: 'DELETE' });
+    return `"${t.description}" voltou para a pagar.`;
   }));
 
   server.registerTool('apagar_lancamento', {

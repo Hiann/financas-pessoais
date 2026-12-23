@@ -29,6 +29,8 @@ export interface Transaction {
   receiptName: string | null;
   accountId: number | null;
   accountName: string | null;
+  /** Data em que a despesa foi quitada; null = a pagar. */
+  paidAt: string | null;
 }
 export type PaymentMethod = 'pix' | 'debito' | 'credito' | 'dinheiro' | 'boleto';
 export interface TransactionInput {

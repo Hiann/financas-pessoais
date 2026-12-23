@@ -1,4 +1,6 @@
 import { useCountUp } from '../hooks/useCountUp';
+import { api } from '../api/client';
+import { useToast } from '../components/Toast';
 import { QuickAdd } from '../components/QuickAdd';
 import { TransactionsTable } from '../components/TransactionsTable';
 import type { PayTarget } from '../components/PayDialog';
@@ -35,6 +37,16 @@ function whenLabel(date: string) {
 }
 
 export function HomePage(p: Props) {
+  const toast = useToast();
+  async function quitar(id: number, description: string) {
+    try {
+      await api.setPaid(id);
+      toast(`"${description}" quitado hoje`, 'success', { label: 'Desfazer', run: async () => { await api.unsetPaid(id); p.onChange(); } });
+      p.onChange();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+  }
   const { month, summary, accounts, upcoming } = p;
   const total = accounts.reduce((s, a) => s + a.balance, 0);
   const allowance = summary ? dailyAllowance(month, summary, p.recurring) : null;
@@ -140,7 +152,9 @@ export function HomePage(p: Props) {
                       <small>{u.kind === 'invoice' ? 'fatura do cartão' : u.kind === 'recurring' ? 'conta fixa' : (u.categoryName ?? 'agendado')}</small>
                     </span>
                     <span className={`due__amount ${u.type === 'income' ? 'is-income' : ''}`}>{money(u.amount)}</span>
-                    {u.kind === 'scheduled' ? (
+                    {u.kind === 'scheduled' && u.type === 'expense' ? (
+                      <button className="btn btn--ghost btn--sm" onClick={() => quitar(u.id, u.description)}>Quitei</button>
+                    ) : u.kind === 'scheduled' ? (
                       <span className="due__tag">agendado</span>
                     ) : (
                       <button className="btn btn--ghost btn--sm" onClick={() => p.onPay({ kind: u.kind as 'recurring' | 'invoice', id: u.id, month: u.month, description: u.description, amount: u.amount, type: u.type })}>

@@ -15,3 +15,6 @@ export function monthRange(month: string): [string, string] {
 export function currentMonth(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
+
+/** Data de hoje no horário de Brasília (AAAA-MM-DD); o servidor da Vercel roda em UTC. */
+export const todayBr = () => new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);

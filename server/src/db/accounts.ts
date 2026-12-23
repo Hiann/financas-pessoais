@@ -1,6 +1,6 @@
 import type { ResultSetHeader, RowDataPacket, Pool } from './connection.ts';
 import { ExtrasError, invoicePeriod } from './extras.ts';
-import { addMonths } from '../utils/month.ts';
+import { addMonths, todayBr } from '../utils/month.ts';
 
 export interface AccountInput {
   name: string;
@@ -11,7 +11,7 @@ export interface AccountInput {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-export const todayIso = () => iso(new Date());
+export const todayIso = todayBr;
 
 function addDays(date: string, days: number) {
   const d = new Date(`${date}T00:00:00Z`);
@@ -149,12 +149,14 @@ export function createAccounts(pool: Pool) {
         }
       }
 
-      // Lançamentos com data futura que não são do cartão (ex.: parcelas no boleto).
+      // Fora do cartão: despesas ainda não quitadas (inclusive atrasadas) e receitas futuras.
       const [scheduled] = await pool.query<RowDataPacket[]>(
         `SELECT t.id, t.description, t.amount, t.type, t.date, c.name AS categoryName, c.color AS categoryColor
          FROM transactions t JOIN categories c ON c.id = t.category_id
-         WHERE t.card_id IS NULL AND t.date > ? AND t.date <= ? ORDER BY t.date LIMIT 20`,
-        [today, until],
+         WHERE t.card_id IS NULL AND t.date <= ?
+           AND ((t.type = 'expense' AND t.paid_at IS NULL) OR (t.type = 'income' AND t.date > ?))
+         ORDER BY t.date LIMIT 30`,
+        [until, today],
       );
       for (const s of scheduled) items.push({ kind: 'scheduled', id: s.id, month: String(s.date).slice(0, 7), date: String(s.date).slice(0, 10), description: s.description, amount: Number(s.amount), type: s.type, categoryName: s.categoryName, categoryColor: s.categoryColor });
 

@@ -103,6 +103,21 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
     }
   }
 
+  async function togglePaid(t: Transaction) {
+    try {
+      if (t.paidAt) {
+        await api.unsetPaid(t.id);
+        toast(`"${t.description}" voltou para a pagar`, 'info', { label: 'Desfazer', run: async () => { await api.setPaid(t.id, t.paidAt!); onChange(); } });
+      } else {
+        await api.setPaid(t.id);
+        toast(`"${t.description}" quitado hoje`, 'success', { label: 'Desfazer', run: async () => { await api.unsetPaid(t.id); onChange(); } });
+      }
+      onChange();
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+  }
+
   async function duplicate(t: Transaction) {
     const date = month === today().slice(0, 7) ? today() : t.date;
     await api.createTransaction({ ...toInput(t), date });
@@ -209,6 +224,16 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
                   <InlineEdit value={t.description} display={<strong>{t.description}</strong>} onSave={(v) => saveField(t, 'description', v)} />
                   {t.installmentNumber && <span className="badge-parcel">{t.installmentNumber}/{t.installmentTotal}</span>}
                   {t.recurringId && <span className="badge-soft" title="Conta fixa">fixa</span>}
+                  {t.type === 'expense' && (
+                    <button
+                      type="button"
+                      className={`paid-badge ${t.paidAt ? 'is-paid' : t.date < today() ? 'is-late' : ''}`}
+                      onClick={() => togglePaid(t)}
+                      title={t.paidAt ? 'Clique para voltar a "a pagar"' : 'Clique para marcar como quitado hoje'}
+                    >
+                      {t.paidAt ? `quitado ${dateLabel(t.paidAt).slice(0, 5)}` : t.date < today() ? 'atrasado' : 'a pagar'}
+                    </button>
+                  )}
                 </span>
                 <span className="table__meta muted">
                   <span className="table__cat only-phone">

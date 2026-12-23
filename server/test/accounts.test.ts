@@ -73,3 +73,18 @@ describe('a pagar', () => {
     assert.equal((await accounts.listAccounts())[0].balance, 70);
   });
 });
+
+describe('quitação', () => {
+  it('despesa de hoje nasce quitada; parcela futura fica a pagar até quitar', async () => {
+    const t = await repo.createTransaction({ description: 'Mercado', amount: 50, categoryId: lazer, date: today, notes: null, paymentMethod: 'pix', cardId: null, accountId: null });
+    assert.equal(t.paidAt, today);
+    const { installments } = await repo.createPurchase({ description: 'Renner', totalAmount: 200, installments: 2, categoryId: lazer, date: today, firstCharge: 'same', cardId: null, notes: null });
+    const first = installments[0];
+    assert.equal(first.paidAt, null);
+    assert.ok((await accounts.upcoming(7)).some((i) => i.kind === 'scheduled' && i.id === first.id));
+    const paid = await repo.setPaid(first.id, today);
+    assert.equal(paid!.paidAt, today);
+    assert.ok(!(await accounts.upcoming(7)).some((i) => i.kind === 'scheduled' && i.id === first.id));
+    assert.equal((await repo.setPaid(first.id, null))!.paidAt, null);
+  });
+});

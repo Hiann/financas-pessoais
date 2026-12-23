@@ -1,6 +1,6 @@
 import type { ResultSetHeader, RowDataPacket, Pool } from './connection.ts';
 import type { Category, CategoryTotal, EntryType, MonthSummary, MonthTotals, Transaction } from '../types.ts';
-import { addMonths, monthRange } from '../utils/month.ts';
+import { addMonths, monthRange, todayBr } from '../utils/month.ts';
 import { moveToTrash } from './extras.ts';
 
 export interface CategoryInput {
@@ -89,7 +89,7 @@ const TRANSACTION_SELECT = `
          t.purchase_id AS purchaseId, t.installment_number AS installmentNumber, p.installments AS installmentTotal,
          t.payment_method AS paymentMethod, t.card_id AS cardId, k.name AS cardName,
          t.recurring_id AS recurringId, t.receipt_name AS receiptName,
-         t.account_id AS accountId, a.name AS accountName
+         t.account_id AS accountId, a.name AS accountName, t.paid_at AS paidAt
   FROM transactions t
   JOIN categories c ON c.id = t.category_id
   LEFT JOIN purchases p ON p.id = t.purchase_id
@@ -97,6 +97,8 @@ const TRANSACTION_SELECT = `
   LEFT JOIN accounts a ON a.id = t.account_id`;
 
 const round = (n: number) => Math.round(n * 100) / 100;
+/** Data de hoje no horário de Brasília (AAAA-MM-DD). */
+const brToday = todayBr;
 
 export function createRepository(pool: Pool) {
   async function getCategory(id: number): Promise<Category | null> {
@@ -256,10 +258,21 @@ export function createRepository(pool: Pool) {
     async createTransaction(input: TransactionInput): Promise<Transaction> {
       const type = await typeOfCategory(input.categoryId);
       const [result] = await pool.query<ResultSetHeader>(
-        'INSERT INTO transactions (description, amount, type, category_id, date, notes, payment_method, card_id, account_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [input.description, input.amount, type, input.categoryId, input.date, input.notes ?? null, ...payment(input)],
+        'INSERT INTO transactions (description, amount, type, category_id, date, notes, payment_method, card_id, account_id, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        // Despesa com data de hoje ou passada já nasce quitada; com data futura, fica a pagar.
+        [input.description, input.amount, type, input.categoryId, input.date, input.notes ?? null, ...payment(input),
+          type === 'expense' && input.date <= brToday() ? input.date : null],
       );
       return (await getTransaction(result.insertId))!;
+    },
+
+    /** Marca a despesa como quitada (na data dada ou hoje) ou, com null, volta para "a pagar". */
+    async setPaid(id: number, paidAt: string | null): Promise<Transaction | null> {
+      const t = await getTransaction(id);
+      if (!t) return null;
+      if (t.type !== 'expense') throw new AppError(400, 'Só despesas podem ser quitadas');
+      await pool.query('UPDATE transactions SET paid_at = ? WHERE id = ?', [paidAt, id]);
+      return getTransaction(id);
     },
 
     async updateTransaction(id: number, input: TransactionInput): Promise<Transaction | null> {
@@ -426,8 +439,8 @@ export function createRepository(pool: Pool) {
         const due = `${month}-${String(Math.min(r.dayOfMonth, last)).padStart(2, '0')}`;
         const date = paidOn && paidOn < due ? paidOn : due;
         await pool.query(
-          'INSERT INTO transactions (description, amount, type, category_id, date, recurring_id, account_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [r.description, r.amount, r.type, r.categoryId, date, r.id, accountId],
+          'INSERT INTO transactions (description, amount, type, category_id, date, recurring_id, account_id, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [r.description, r.amount, r.type, r.categoryId, date, r.id, accountId, r.type === 'expense' ? (paidOn ?? date) : null],
         );
       }
       return { launched: pending.length };
