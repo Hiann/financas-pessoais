@@ -16,6 +16,7 @@ import { BankImport } from './components/BankImport';
 import { useFinance } from './hooks/useFinance';
 import { HomePage } from './pages/HomePage';
 import { PlanningPage } from './pages/PlanningPage';
+import { GoalsPage } from './pages/GoalsPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage, type ThemePref } from './pages/SettingsPage';
 import type { Filters, Transaction } from './types';
@@ -262,6 +263,8 @@ function Dashboard({ authRequired, onLogout }: { authRequired: boolean; onLogout
               onShowInvoice={(from, to, cardId) => showList({ type: 'expense', from, to, cardId })}
             />
           )}
+
+          {page === 'goals' && <GoalsPage version={version} onChange={refresh} />}
 
           {page === 'reports' && (
             <ReportsPage month={month} monthly={monthly} summary={summary} daily={daily} onSelectMonth={changeMonth} onPickCategory={filterCategory} onPickRange={(from, to) => showList({ from, to })} />

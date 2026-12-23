@@ -192,3 +192,9 @@ export const IconLogout = (p: IconProps) => (
     <path d="M16 17l5-5-5-5M21 12H9" />
   </Icon>
 );
+export const IconFlag = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5 21V4" />
+    <path d="M5 4h11l-2 4 2 4H5" />
+  </Icon>
+);

@@ -264,7 +264,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   .only-mobile { display: inline-grid !important; }
   .hide-mobile { display: none !important; }
   .bottomnav {
-    display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+    display: grid; grid-template-columns: repeat(6, 1fr); align-items: center;
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; height: 68px; padding: 0 8px env(safe-area-inset-bottom);
     background: color-mix(in srgb, var(--bg-alt) 94%, transparent); backdrop-filter: blur(12px); border-top: 1px solid var(--border-2);
   }
@@ -561,3 +561,31 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   .table__amount { text-align: right; }
   .table__actions { gap: 4px; padding-left: 12px; border-left: 1px solid var(--border); }
 }
+
+/* Aviso perto do limite */
+.notice--warn { border-color: color-mix(in srgb, #f59e0b 40%, transparent); background: color-mix(in srgb, #f59e0b 10%, var(--surface)); }
+.notice--warn .notice__dot { background: #f59e0b; box-shadow: 0 0 0 4px color-mix(in srgb, #f59e0b 25%, transparent); }
+
+/* Resumo da semana */
+.week__body { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.week__body > div { display: grid; gap: 4px; }
+.week__total { font-family: var(--mono, inherit); font-size: 26px; font-weight: 700; color: var(--text-1); }
+.week__body small b.is-bad { color: var(--down, #ef4444); }
+.week__body small b.is-good { color: var(--up, #22c55e); }
+.week__cats { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 220px; }
+.week__cats li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.week__cats i { width: 8px; height: 8px; border-radius: 50%; }
+.week__cats strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .week__cats { min-width: 0; width: 100%; } .week__total { font-size: 22px; } }
+
+/* Totais de fixos e assinaturas */
+.rec__totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.rec__totals > div { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2, transparent); }
+.rec__totals span { font-size: 12px; color: var(--text-3); }
+.rec__totals strong { font-size: 18px; font-variant-numeric: tabular-nums; color: var(--text-1); }
+.rec__totals small { font-size: 11px; color: var(--text-3); }
+.rec__totals .is-total { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.rec__totals .is-total strong { color: var(--accent); }
+.rec__name .badge-soft { margin-left: 6px; }
+@media (max-width: 720px) { .rec__totals { grid-template-columns: 1fr 1fr; } .rec__totals .is-total { grid-column: 1 / -1; } }
+@media (max-width: 600px) { .bottomnav__item { font-size: 10.5px; } .bottomnav__item span { white-space: nowrap; } }

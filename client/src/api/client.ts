@@ -1,4 +1,4 @@
-import type { Account, AccountInput, UpcomingItem, BulkItem, Card, CardInput, Goal, GoalInput, Suggestion, TrashItem, Category, CategoryInput, DayTotal, RecurringBill, RecurringInput, Filters, InstallmentsOverview, PurchaseInput, MonthSummary, MonthTotals, Transaction, TransactionInput, TransactionPage } from '../types';
+import type { WeekSummary, Account, AccountInput, UpcomingItem, BulkItem, Card, CardInput, Goal, GoalInput, Suggestion, TrashItem, Category, CategoryInput, DayTotal, RecurringBill, RecurringInput, Filters, InstallmentsOverview, PurchaseInput, MonthSummary, MonthTotals, Transaction, TransactionInput, TransactionPage } from '../types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
@@ -92,6 +92,7 @@ export const api = {
   setPaid: (id: number, date?: string) => request<Transaction>(`/transactions/${id}/paid`, json('POST', date ? { date } : {})),
   unsetPaid: (id: number) => request<Transaction>(`/transactions/${id}/paid`, { method: 'DELETE' }),
   summary: (month: string) => request<MonthSummary>(`/summary?month=${month}`),
+  week: () => request<WeekSummary>('/summary/week'),
   monthly: (end: string, months = 12) => request<MonthTotals[]>(`/summary/monthly?end=${end}&months=${months}`),
   setBudget: (categoryId: number, month: string, amount: number) => request<unknown>('/budgets', json('PUT', { categoryId, month, amount })),
   copyBudgets: (month: string) => request<{ copied: number }>('/budgets/copy', json('POST', { month })),

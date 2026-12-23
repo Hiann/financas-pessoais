@@ -58,6 +58,7 @@ export interface RecurringInput {
   amount: number;
   categoryId: number;
   dayOfMonth: number;
+  kind?: 'fixa' | 'assinatura';
 }
 
 export interface TransactionFilter {
@@ -392,7 +393,7 @@ export function createRepository(pool: Pool) {
     async listRecurring(month: string) {
       const [start, end] = monthRange(month);
       const [rows] = await pool.query<RowDataPacket[]>(
-        `SELECT r.id, r.description, r.amount, r.category_id AS categoryId, r.day_of_month AS dayOfMonth,
+        `SELECT r.id, r.description, r.amount, r.category_id AS categoryId, r.day_of_month AS dayOfMonth, r.kind,
                 c.name AS categoryName, c.color AS categoryColor, c.type,
                 (SELECT t.id FROM transactions t WHERE t.recurring_id = r.id AND t.date >= ? AND t.date < ? LIMIT 1) AS transactionId
          FROM recurring_bills r JOIN categories c ON c.id = r.category_id
@@ -401,15 +402,15 @@ export function createRepository(pool: Pool) {
       );
       return (rows as RowDataPacket[]).map((r) => ({ ...r, launched: r.transactionId !== null })) as {
         id: number; description: string; amount: number; categoryId: number; dayOfMonth: number;
-        categoryName: string; categoryColor: string; type: EntryType; transactionId: number | null; launched: boolean;
+        categoryName: string; categoryColor: string; type: EntryType; transactionId: number | null; launched: boolean; kind: 'fixa' | 'assinatura';
       }[];
     },
 
     async createRecurring(input: RecurringInput) {
       await typeOfCategory(input.categoryId);
       const [r] = await pool.query<ResultSetHeader>(
-        'INSERT INTO recurring_bills (description, amount, category_id, day_of_month) VALUES (?, ?, ?, ?)',
-        [input.description, input.amount, input.categoryId, input.dayOfMonth],
+        'INSERT INTO recurring_bills (description, amount, category_id, day_of_month, kind) VALUES (?, ?, ?, ?, ?)',
+        [input.description, input.amount, input.categoryId, input.dayOfMonth, input.kind ?? 'fixa'],
       );
       return { id: r.insertId, ...input };
     },
@@ -417,8 +418,8 @@ export function createRepository(pool: Pool) {
     async updateRecurring(id: number, input: RecurringInput) {
       await typeOfCategory(input.categoryId);
       const [r] = await pool.query<ResultSetHeader>(
-        'UPDATE recurring_bills SET description = ?, amount = ?, category_id = ?, day_of_month = ? WHERE id = ?',
-        [input.description, input.amount, input.categoryId, input.dayOfMonth, id],
+        'UPDATE recurring_bills SET description = ?, amount = ?, category_id = ?, day_of_month = ?, kind = ? WHERE id = ?',
+        [input.description, input.amount, input.categoryId, input.dayOfMonth, input.kind ?? 'fixa', id],
       );
       return r.affectedRows > 0;
     },
@@ -482,6 +483,28 @@ export function createRepository(pool: Pool) {
     },
 
     // ---------- Resumos ----------
+    /** Gastos da semana (segunda até o dia dado) comparados com o mesmo trecho da semana anterior. */
+    async weekSummary(day: string) {
+      const d = new Date(`${day}T00:00:00Z`);
+      const back = (d.getUTCDay() + 6) % 7; // dias desde segunda
+      const shift = (n: number) => new Date(d.getTime() + n * 86_400_000).toISOString().slice(0, 10);
+      const start = shift(-back), prevStart = shift(-back - 7), prevEnd = shift(-7);
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT c.id AS categoryId, c.name, c.color, SUM(t.amount) AS total, COUNT(*) AS count
+         FROM transactions t JOIN categories c ON c.id = t.category_id
+         WHERE t.type = 'expense' AND t.date >= ? AND t.date <= ?
+         GROUP BY c.id, c.name, c.color ORDER BY total DESC`,
+        [start, day],
+      );
+      const [[prev]] = await pool.query<RowDataPacket[]>(
+        `SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE type = 'expense' AND date >= ? AND date <= ?`,
+        [prevStart, prevEnd],
+      );
+      const byCategory = rows.map((r) => ({ categoryId: r.categoryId, name: r.name, color: r.color, total: round(Number(r.total)), count: Number(r.count) }));
+      const total = round(byCategory.reduce((s, c) => s + c.total, 0));
+      return { from: start, to: day, total, count: byCategory.reduce((s, c) => s + c.count, 0), previous: round(Number(prev.total)), byCategory };
+    },
+
     async monthSummary(month: string): Promise<MonthSummary> {
       const [start, end] = monthRange(month);
       const [rows] = await pool.query<RowDataPacket[]>(

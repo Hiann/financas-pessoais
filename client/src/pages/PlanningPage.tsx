@@ -5,9 +5,8 @@ import { RecurringManager } from '../components/RecurringManager';
 import { Tabs, useTab } from '../components/Tabs';
 import type { Category, InstallmentsOverview, MonthSummary, RecurringBill } from '../types';
 import { CardsPage } from './CardsPage';
-import { GoalsPage } from './GoalsPage';
 
-const TABS = ['recurring', 'installments', 'cards', 'goals', 'budgets'] as const;
+const TABS = ['recurring', 'installments', 'cards', 'budgets'] as const;
 type Tab = (typeof TABS)[number];
 
 interface Props {
@@ -24,10 +23,9 @@ interface Props {
 }
 
 const INTRO: Record<Tab, string> = {
-  recurring: 'Contas que se repetem todo mês. Cadastre uma vez; quando pagar, marque como paga na tela inicial.',
+  recurring: 'Gastos que se repetem todo mês, como academia e aluguel, e assinaturas. Cadastre uma vez; quando pagar, marque como paga na tela inicial.',
   installments: 'Quanto já está comprometido com compras parceladas nos próximos meses.',
   cards: 'Fatura de cada cartão no mês, com as compras no crédito. Ao pagar, o valor sai da conta escolhida.',
-  goals: 'Dinheiro separado para objetivos. Com prazo, o painel calcula quanto guardar por mês.',
   budgets: 'Quanto você quer gastar no máximo em cada categoria neste mês.',
 };
 
@@ -40,10 +38,9 @@ export function PlanningPage(p: Props) {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'recurring', label: 'Contas fixas', badge: pending },
+          { id: 'recurring', label: 'Fixos e assinaturas', badge: pending },
           { id: 'installments', label: 'Parcelas' },
           { id: 'cards', label: 'Cartões' },
-          { id: 'goals', label: 'Metas' },
           { id: 'budgets', label: 'Limites' },
         ]}
       />
@@ -55,7 +52,6 @@ export function PlanningPage(p: Props) {
       )}
       {tab === 'installments' && <div className="panel">{p.installments ? <Installments data={p.installments} onSelectMonth={p.onSelectMonth} /> : <div className="skeleton skeleton--block" />}</div>}
       {tab === 'cards' && <CardsPage month={p.month} version={p.version} onChange={p.onChange} onPay={p.onPay} onShowInvoice={(c) => p.onShowInvoice(c.invoice.from, c.invoice.to, c.id)} />}
-      {tab === 'goals' && <GoalsPage version={p.version} onChange={p.onChange} />}
       {tab === 'budgets' && <div className="panel">{p.summary ? <Budgets month={p.month} categories={p.categories} totals={p.summary.byCategory} onChange={p.onChange} /> : <div className="skeleton skeleton--block" />}</div>}
     </div>
   );

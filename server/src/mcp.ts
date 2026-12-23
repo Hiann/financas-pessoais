@@ -31,6 +31,8 @@ Para corrigir algo lançado errado (nome, valor, categoria, data, conta), ache o
 e use editar_lancamento com o id; para desfazer, apagar_lancamento (vai para a lixeira e pode ser restaurado no painel).
 Despesas têm status: paidAt preenchido = quitada naquela data; vazio = a pagar (parcelas e datas futuras nascem a pagar).
 Quando o usuário disser que pagou ou quitou algo, ache o lançamento e use quitar_lancamento; se errou, desfazer_quitacao.
+Se a resposta de um lançamento trouxer aviso de limite, repita o aviso ao usuário.
+Gastos que se repetem todo mês (academia, aluguel, assinaturas) vão em criar_gasto_fixo.
 Sempre diga ao usuário o que foi feito.`;
 
 function buildServer(base: string) {
@@ -59,7 +61,20 @@ function buildServer(base: string) {
     try { return ok(await fn(a)); } catch (e) { return fail(e); }
   };
 
-  const server = new McpServer({ name: 'financas-pessoais', version: '1.2.0' }, { instructions: INSTRUCTIONS });
+  /** Depois de um gasto, avisa se a categoria passou de 80% ou de 100% do limite do mês. */
+  async function limitWarning(categoryId: number, date: string) {
+    try {
+      const s = await api<{ byCategory: { categoryId: number; name: string; total: number; budget: number | null }[] }>(`/summary?month=${date.slice(0, 7)}`);
+      const c = s.byCategory.find((x) => x.categoryId === categoryId);
+      if (!c?.budget) return '';
+      const pct = Math.round((c.total / c.budget) * 100);
+      if (c.total > c.budget) return ` Atenção: ${c.name} passou do limite do mês (${brl(c.total)} de ${brl(c.budget)}, ${pct}%).`;
+      if (pct >= 80) return ` Aviso: ${c.name} já usou ${pct}% do limite do mês (${brl(c.total)} de ${brl(c.budget)}).`;
+      return '';
+    } catch { return ''; }
+  }
+
+  const server = new McpServer({ name: 'financas-pessoais', version: '1.3.0' }, { instructions: INSTRUCTIONS });
 
   server.registerTool('listar_contas_e_cartoes', {
     description: 'Lista as contas (com saldo atual) e os cartões de crédito cadastrados.',
@@ -130,7 +145,8 @@ function buildServer(base: string) {
       },
     });
     return `Lançado (#${id}): ${a.tipo} "${a.descricao}" de ${brl(a.valor)} em ${category.name}, dia ${date.split('-').reverse().join('/')}` +
-      (card ? `, no cartão ${card.name}` : account ? `, conta ${account.name}` : '') + '.';
+      (card ? `, no cartão ${card.name}` : account ? `, conta ${account.name}` : '') + '.' +
+      (type === 'expense' ? await limitWarning(category.id, date) : '');
   }));
 
   server.registerTool('adicionar_compra_parcelada', {
@@ -227,6 +243,36 @@ function buildServer(base: string) {
     const t = await api<{ description: string; amount: number }>(`/transactions/${id}`);
     await api(`/transactions/${id}`, { method: 'DELETE' });
     return `Lançamento #${id} ("${t.description}", ${brl(t.amount)}) foi para a lixeira. Dá para restaurar em Ajustes → Lixeira.`;
+  }));
+
+  server.registerTool('resumo_da_semana', {
+    description: 'Quanto foi gasto na semana (de segunda até hoje), por categoria, comparado com o mesmo trecho da semana passada.',
+    inputSchema: { data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Dia final, AAAA-MM-DD. Padrão: hoje.') },
+  }, run(async ({ data }) => JSON.stringify(await api(`/summary/week${data ? `?date=${data}` : ''}`))));
+
+  server.registerTool('listar_gastos_fixos', {
+    description: 'Lista os gastos fixos mensais e as assinaturas, com o total por mês e se já foram lançados no mês atual.',
+    inputSchema: {},
+  }, run(async () => {
+    const items = await api<{ description: string; amount: number; dayOfMonth: number; kind: string; type: string; launched: boolean; categoryName: string }[]>(`/recurring?month=${today().slice(0, 7)}`);
+    const sum = (k: string) => items.filter((i) => i.kind === k && i.type === 'expense').reduce((s, i) => s + i.amount, 0);
+    return JSON.stringify({ totalFixos: sum('fixa'), totalAssinaturas: sum('assinatura'), itens: items });
+  }));
+
+  server.registerTool('criar_gasto_fixo', {
+    description: 'Cadastra um gasto que se repete todo mês (ex.: academia, aluguel) ou uma assinatura (ex.: streaming). Confirme valor, dia e categoria antes.',
+    inputSchema: {
+      descricao: z.string().min(2).max(160),
+      valor: z.number().positive(),
+      dia: z.number().int().min(1).max(31).describe('Dia do mês em que vence.'),
+      categoria: z.string(),
+      tipo: z.enum(['fixa', 'assinatura']).default('fixa'),
+    },
+  }, run(async (a) => {
+    const cats = await api<Category[]>('/categories');
+    const c = pick(cats, a.categoria, 'a categoria');
+    await api('/recurring', { method: 'POST', body: { description: a.descricao, amount: a.valor, categoryId: c.id, dayOfMonth: a.dia, kind: a.tipo } });
+    return `${a.tipo === 'assinatura' ? 'Assinatura' : 'Gasto fixo'} "${a.descricao}" cadastrado: ${brl(a.valor)} todo dia ${a.dia}, em ${c.name}.`;
   }));
 
   server.registerTool('criar_conta', {

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useCountUp } from '../hooks/useCountUp';
 import { api } from '../api/client';
 import { useToast } from '../components/Toast';
@@ -5,7 +6,7 @@ import { QuickAdd } from '../components/QuickAdd';
 import { TransactionsTable } from '../components/TransactionsTable';
 import type { PayTarget } from '../components/PayDialog';
 import { dailyAllowance } from '../components/StatCards';
-import type { Account, Category, Filters, MonthSummary, RecurringBill, Transaction, TransactionPage, UpcomingItem } from '../types';
+import type { WeekSummary, Account, Category, Filters, MonthSummary, RecurringBill, Transaction, TransactionPage, UpcomingItem } from '../types';
 import { currentMonth, dateLabel, money, monthLabel, today } from '../utils/format';
 
 interface Props {
@@ -38,6 +39,8 @@ function whenLabel(date: string) {
 
 export function HomePage(p: Props) {
   const toast = useToast();
+  const [week, setWeek] = useState<WeekSummary | null>(null);
+  useEffect(() => { api.week().then(setWeek).catch(() => {}); }, [p.summary]);
   async function quitar(id: number, description: string) {
     try {
       await api.setPaid(id);
@@ -55,6 +58,7 @@ export function HomePage(p: Props) {
   const top = (summary?.byCategory ?? []).filter((c) => c.type === 'expense' && c.total > 0).sort((a, b) => b.total - a.total).slice(0, 4);
   const topMax = Math.max(1, ...top.map((c) => c.total));
   const over = (summary?.byCategory ?? []).filter((c) => c.budget && c.total > c.budget);
+  const near = (summary?.byCategory ?? []).filter((c) => c.budget && c.total <= c.budget && c.total >= c.budget * 0.8);
   const due = (upcoming ?? []).filter((u) => u.type === 'expense').reduce((s, u) => s + u.amount, 0);
 
   return (
@@ -119,12 +123,51 @@ export function HomePage(p: Props) {
 
       <QuickAdd categories={p.categories} accounts={accounts} onCreated={p.onChange} />
 
+      {near.length > 0 && over.length === 0 && (
+        <button className="notice notice--warn" onClick={() => p.onCategory(near[0].categoryId)}>
+          <span className="notice__dot" />
+          {near.length === 1
+            ? `${near[0].name} já usou ${Math.round((near[0].total / near[0].budget!) * 100)}% do limite do mês. Faltam ${money(near[0].budget! - near[0].total)}.`
+            : `${near.length} categorias estão perto do limite: ${near.map((c) => c.name).join(', ')}.`}
+          <span className="notice__go">ver →</span>
+        </button>
+      )}
+
       {over.length > 0 && (
         <button className="notice" onClick={() => p.onCategory(over[0].categoryId)}>
           <span className="notice__dot" />
           {over.length === 1 ? `${over[0].name} passou do limite do mês em ${money(over[0].total - over[0].budget!)}.` : `${over.length} categorias passaram do limite: ${over.map((c) => c.name).join(', ')}.`}
           <span className="notice__go">ver →</span>
         </button>
+      )}
+
+      {week && (
+        <section className="panel week">
+          <header className="panel__head">
+            <h3>Esta semana</h3>
+            <span className="panel__meta">{dateLabel(week.from).slice(0, 5)} a {dateLabel(week.to).slice(0, 5)}</span>
+          </header>
+          <div className="week__body">
+            <div>
+              <span className="week__total">{money(week.total)}</span>
+              <small className="muted">
+                {week.count} gasto{week.count === 1 ? '' : 's'}
+                {week.previous > 0 && (
+                  <> · <b className={week.total > week.previous ? 'is-bad' : 'is-good'}>
+                    {week.total > week.previous ? '▲' : '▼'} {Math.abs(Math.round(((week.total - week.previous) / week.previous) * 100))}%
+                  </b> que no mesmo trecho da semana passada ({money(week.previous)})</>
+                )}
+              </small>
+            </div>
+            {week.byCategory.length > 0 && (
+              <ul className="week__cats">
+                {week.byCategory.slice(0, 3).map((c) => (
+                  <li key={c.categoryId}><i style={{ background: c.color }} />{c.name}<strong>{money(c.total)}</strong></li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
       )}
 
       <div className="home__grid">

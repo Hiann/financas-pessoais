@@ -94,12 +94,23 @@ export interface RecurringBill {
   type: EntryType;
   transactionId: number | null;
   launched: boolean;
+  kind: RecurringKind;
 }
 export interface RecurringInput {
   description: string;
   amount: number;
   categoryId: number;
   dayOfMonth: number;
+  kind?: RecurringKind;
+}
+export type RecurringKind = 'fixa' | 'assinatura';
+export interface WeekSummary {
+  from: string;
+  to: string;
+  total: number;
+  count: number;
+  previous: number;
+  byCategory: { categoryId: number; name: string; color: string; total: number; count: number }[];
 }
 
 export interface PurchaseInput {

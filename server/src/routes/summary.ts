@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { Repository } from '../db/repository.ts';
 import { budgetSchema, firstError, monthSchema } from './validation.ts';
-import { addMonths, currentMonth } from '../utils/month.ts';
+import { addMonths, currentMonth, todayBr } from '../utils/month.ts';
 
 export function summaryRouter(repo: Repository) {
   const router = Router();
@@ -11,6 +11,11 @@ export function summaryRouter(repo: Repository) {
     const parsed = monthSchema.default(currentMonth()).safeParse(req.query.month);
     if (!parsed.success) return void res.status(400).json({ error: firstError(parsed.error) });
     res.json(await repo.monthSummary(parsed.data));
+  });
+
+  router.get('/summary/week', async (req, res) => {
+    const day = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : todayBr();
+    res.json(await repo.weekSummary(day));
   });
 
   router.get('/summary/monthly', async (req, res) => {

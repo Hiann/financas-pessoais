@@ -54,6 +54,7 @@ export const recurringSchema = z.object({
     .transform((n) => Math.round(n * 100) / 100),
   categoryId: z.coerce.number().int().positive('Escolha uma categoria'),
   dayOfMonth: z.coerce.number().int().min(1, 'Dia entre 1 e 31').max(31, 'Dia entre 1 e 31'),
+  kind: z.enum(['fixa', 'assinatura']).default('fixa'),
 });
 
 export const transactionFilterSchema = z.object({

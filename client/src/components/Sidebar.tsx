@@ -1,15 +1,16 @@
 import type { ReactNode } from 'react';
 import { Logo } from './Logo';
-import { IconChart, IconHome, IconList, IconPlus, IconSettings, IconTarget } from './Icons';
+import { IconChart, IconFlag, IconHome, IconList, IconPlus, IconSettings, IconTarget } from './Icons';
 
-export type Page = 'home' | 'transactions' | 'planning' | 'reports' | 'settings';
+export type Page = 'home' | 'transactions' | 'planning' | 'goals' | 'reports' | 'settings';
 
 export const PAGES: { id: Page; label: string; short?: string; icon: ReactNode; key: string }[] = [
   { id: 'home', label: 'Início', icon: <IconHome />, key: '1' },
   { id: 'transactions', label: 'Lançamentos', short: 'Extrato', icon: <IconList />, key: '2' },
   { id: 'planning', label: 'Planejamento', short: 'Planejar', icon: <IconTarget />, key: '3' },
-  { id: 'reports', label: 'Relatórios', icon: <IconChart />, key: '4' },
-  { id: 'settings', label: 'Ajustes', icon: <IconSettings />, key: '5' },
+  { id: 'goals', label: 'Metas', icon: <IconFlag />, key: '4' },
+  { id: 'reports', label: 'Relatórios', icon: <IconChart />, key: '5' },
+  { id: 'settings', label: 'Ajustes', icon: <IconSettings />, key: '6' },
 ];
 
 interface Props {
