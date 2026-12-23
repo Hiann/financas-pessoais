@@ -14,6 +14,8 @@ import { accountsRouter } from './routes/accounts.ts';
 import { createAccounts } from './db/accounts.ts';
 import { createExtras, ExtrasError } from './db/extras.ts';
 import { mcpHandler } from './mcp.ts';
+import { createImporter } from './db/importer.ts';
+import { importRouter } from './routes/import.ts';
 import { googleCallback, googleStart, login, logout, requireAuth, sessionInfo, setUsers } from './auth.ts';
 import { createUsers } from './db/users.ts';
 import { config } from './config.ts';
@@ -25,7 +27,7 @@ export function createApp(pool: Pool, repo: Repository) {
   app.use(cors());
   // Pedidos grandes (backup, importação, comprovante) têm limite próprio nas rotas deles.
   const smallJson = express.json({ limit: '50kb' });
-  const BIG = /^\/api\/(backup|transactions\/bulk|transactions\/\d+\/receipt)$/;
+  const BIG = /^\/api\/(backup|transactions\/bulk|transactions\/\d+\/receipt|import\/preview|import\/save|mcp\/[^/]+)$/;
   app.use((req, res, next) => (BIG.test(req.path) ? next() : smallJson(req, res, next)));
 
   app.get('/api/health', async (_req, res) => {
@@ -47,7 +49,7 @@ export function createApp(pool: Pool, repo: Repository) {
   app.post('/api/login', login);
   app.post('/api/logout', logout);
   // Conector MCP: protegido pelo token secreto no próprio endereço.
-  app.all('/api/mcp/:token', mcpHandler);
+  app.all('/api/mcp/:token', express.json({ limit: '5mb' }), mcpHandler);
   app.use('/api', (req, res, next) => requireAuth(req, res, next).catch(next));
   // Link do Duet da pessoa logada (o dono usa o MCP_TOKEN configurado na Vercel).
   app.get('/api/me', (_req, res) => res.json({ user: res.locals.user ?? null, mcpPath: res.locals.user?.mcpToken ? `/api/mcp/${res.locals.user.mcpToken}` : null }));
@@ -59,6 +61,7 @@ export function createApp(pool: Pool, repo: Repository) {
   app.use('/api/transactions', transactionsRouter(repo));
   app.use('/api/recurring', recurringRouter(repo));
   app.use('/api', summaryRouter(repo));
+  app.use('/api', importRouter(createImporter(pool)));
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Rota não encontrada' });
   });

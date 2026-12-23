@@ -23,7 +23,8 @@ Antes de lançar qualquer coisa, confirme com o usuário tudo o que faltar ou es
 1. tipo (despesa ou receita);
 2. descrição (o nome do lançamento);
 3. valor;
-4. categoria: chame listar_categorias e mostre as opções do tipo certo para ele escolher;
+4. categoria: chame sugerir_categoria com a descrição. Se vier do histórico ou de palavra-chave, proponha essa categoria
+   ("coloco em Alimentação, como da última vez?"); se não, chame listar_categorias e mostre as opções do tipo certo;
 5. forma de pagamento e conta ou cartão: chame listar_contas_e_cartoes e mostre as opções;
 6. data (se ele não disser, pergunte se é hoje).
 Depois mostre um resumo e só chame adicionar_lancamento quando ele confirmar.
@@ -34,6 +35,15 @@ Quando o usuário disser que pagou ou quitou algo, ache o lançamento e use quit
 Se a resposta de um lançamento trouxer aviso de limite, repita o aviso ao usuário.
 Gastos que se repetem todo mês (academia, aluguel, assinaturas) vão em criar_gasto_fixo. Se o dia de vencimento deste mês já passou,
 pergunte se este mês já foi pago; se sim, chame pagar_gasto_fixo. Fixo cadastrado depois do vencimento só começa a cobrar no mês seguinte.
+Extrato ou fatura do banco (PDF, print, CSV ou OFX que o usuário mandar): use importar_extrato.
+- Se for CSV ou OFX, passe o conteúdo em texto; se for PDF ou imagem, leia você mesmo e passe a lista em itens
+  (data AAAA-MM-DD, descrição como está no extrato, valor positivo, tipo despesa/receita; ignore saldos, totais e o pagamento da fatura anterior).
+- Pergunte de qual conta ou cartão é (listar_contas_e_cartoes) se não estiver claro.
+- Primeiro chame com confirmar=false: mostre o resumo (quantos itens, total, categorias sugeridas e possíveis duplicados)
+  e pergunte uma vez só se pode importar e se quer trocar alguma categoria. Não pergunte item por item.
+- Depois chame de novo com confirmar=true, com os mesmos itens e os ajustes que ele pedir. Duplicados ficam de fora, a não ser que ele peça.
+Para perguntas sobre gastos ("quanto gastei com mercado?", "onde estou gastando mais?"), use resumo_do_mes, resumo_da_semana
+e listar_lancamentos (com busca) e responda com números; aponte o que fugiu do normal comparando com o mês anterior.
 Sempre diga ao usuário o que foi feito.`;
 
 function buildServer(base: string, uid: number) {
@@ -75,7 +85,7 @@ function buildServer(base: string, uid: number) {
     } catch { return ''; }
   }
 
-  const server = new McpServer({ name: 'financas-pessoais', version: '1.4.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'financas-pessoais', version: '1.5.0' }, { instructions: INSTRUCTIONS });
 
   server.registerTool('listar_contas_e_cartoes', {
     description: 'Lista as contas (com saldo atual) e os cartões de crédito cadastrados.',
@@ -291,6 +301,90 @@ function buildServer(base: string, uid: number) {
     if (r.launched) return `"${r.description}" já está registrado como pago em ${month.split('-').reverse().join('/')}.`;
     await api(`/recurring/${r.id}/pay`, { method: 'POST', body: { month } });
     return `Pagamento de "${r.description}" (${brl(r.amount)}) registrado em ${month.split('-').reverse().join('/')}.`;
+  }));
+
+  type Preview = { date: string; description: string; amount: number; type: 'income' | 'expense'; categoryId: number; categoryName: string; source: string; duplicateOf: number | null };
+  const SOURCE: Record<string, string> = { historico: 'como antes', 'palavra-chave': 'pelo nome', padrao: 'sem pista' };
+
+  server.registerTool('sugerir_categoria', {
+    description: 'Sugere a categoria de um lançamento pelo histórico do usuário (o que ele já lançou com nome parecido) ou por palavras conhecidas (ifood, uber, farmácia...).',
+    inputSchema: {
+      descricao: z.string().min(2).max(160),
+      tipo: z.enum(['despesa', 'receita']).default('despesa'),
+    },
+  }, run(async (a) => {
+    const { items } = await api<{ items: Preview[] }>('/import/preview', {
+      method: 'POST',
+      body: { items: [{ date: today(), description: a.descricao, amount: 1, type: a.tipo === 'receita' ? 'income' : 'expense' }] },
+    });
+    const it = items[0];
+    return it.source === 'padrao'
+      ? `Sem pista para "${a.descricao}". Pergunte a categoria (listar_categorias).`
+      : `Sugestão para "${a.descricao}": ${it.categoryName} (${it.source === 'historico' ? 'é o que ele já usou para nomes parecidos' : 'pelo nome do estabelecimento'}). Confirme com o usuário.`;
+  }));
+
+  server.registerTool('importar_extrato', {
+    description:
+      'Importa um extrato de conta ou fatura de cartão: categoriza cada lançamento sozinho (pelo histórico do usuário e pelo nome do estabelecimento) e marca possíveis duplicados. ' +
+      'Chame primeiro com confirmar=false para ver a prévia; só grave (confirmar=true) depois que o usuário aprovar.',
+    inputSchema: {
+      texto: z.string().max(2_000_000).optional().describe('Conteúdo do arquivo CSV ou OFX, como veio do banco.'),
+      itens: z.array(z.object({
+        data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        descricao: z.string().min(1).max(160),
+        valor: z.number().positive(),
+        tipo: z.enum(['despesa', 'receita']),
+      })).max(1000).optional().describe('Lista lida de um PDF ou imagem, quando não houver CSV/OFX.'),
+      conta: z.string().optional().describe('Conta do extrato (ex.: Nubank).'),
+      cartao: z.string().optional().describe('Cartão da fatura. Use em vez de conta quando for fatura.'),
+      confirmar: z.boolean().default(false),
+      trocar_categoria: z.array(z.object({ linha: z.number().int().positive(), categoria: z.string() })).optional()
+        .describe('Ajustes do usuário: número da linha da prévia e a categoria nova.'),
+      ignorar_linhas: z.array(z.number().int().positive()).optional().describe('Linhas da prévia que não devem entrar.'),
+      incluir_duplicados: z.boolean().default(false),
+    },
+  }, run(async (a) => {
+    if (!a.texto && !a.itens?.length) return 'Mande o conteúdo do CSV/OFX em texto ou a lista de itens.';
+    const body = a.texto
+      ? { text: a.texto }
+      : { items: a.itens!.map((i) => ({ date: i.data, description: i.descricao, amount: i.valor, type: i.tipo === 'receita' ? 'income' : 'expense' })) };
+    const { items, bank } = await api<{ items: Preview[]; bank: string }>('/import/preview', { method: 'POST', body });
+    const cats = await api<Category[]>('/categories');
+    for (const t of a.trocar_categoria ?? []) {
+      const it = items[t.linha - 1];
+      if (!it) continue;
+      const c = pick(cats.filter((c) => c.type === it.type), t.categoria, 'a categoria');
+      // Vale para todas as linhas com o mesmo nome, como na importação do painel.
+      for (const other of items) if (other.description === it.description && other.type === it.type) Object.assign(other, { categoryId: c.id, categoryName: c.name, source: 'ajuste' });
+    }
+    const skip = new Set(a.ignorar_linhas ?? []);
+    const chosen = items.filter((it, i) => !skip.has(i + 1) && (a.incluir_duplicados || it.duplicateOf === null));
+    const out = items.reduce((s, i) => s + (i.type === 'expense' ? i.amount : 0), 0);
+    const inn = items.reduce((s, i) => s + (i.type === 'income' ? i.amount : 0), 0);
+    const dups = items.filter((i) => i.duplicateOf !== null).length;
+
+    if (!a.confirmar) {
+      const byCat = new Map<string, number>();
+      for (const i of items) if (i.type === 'expense') byCat.set(i.categoryName, (byCat.get(i.categoryName) ?? 0) + i.amount);
+      const lines = items.map((i, n) =>
+        `${n + 1}. ${i.date.split('-').reverse().join('/')} ${i.description} | ${i.type === 'income' ? '+' : '-'}${brl(i.amount)} | ${i.categoryName} (${SOURCE[i.source] ?? i.source})` +
+        (i.duplicateOf ? ` | JÁ EXISTE (#${i.duplicateOf})` : ''));
+      return [
+        `Prévia (${bank}): ${items.length} lançamentos. Saídas ${brl(out)}, entradas ${brl(inn)}.` + (dups ? ` ${dups} parecem já estar no painel e ficarão de fora.` : ''),
+        `Por categoria: ${[...byCat].sort((x, y) => y[1] - x[1]).map(([n, v]) => `${n} ${brl(v)}`).join(', ')}.`,
+        `Itens "sem pista" foram para "Outras": vale perguntar ao usuário.`,
+        '', ...lines, '', 'Nada foi gravado. Mostre o resumo, pergunte se pode importar e se quer trocar alguma categoria.',
+      ].join('\n');
+    }
+    if (chosen.length === 0) return 'Nada para importar (tudo ignorado ou duplicado).';
+    const account = a.conta && !a.cartao ? pick(await api<Account[]>('/accounts'), a.conta, 'a conta') : null;
+    const card = a.cartao ? pick(await api<Card[]>('/cards'), a.cartao, 'o cartão') : null;
+    const { created } = await api<{ created: number }>('/import/save', {
+      method: 'POST',
+      body: { items: chosen.map(({ date, description, amount, type, categoryId }) => ({ date, description, amount, type, categoryId })), accountId: account?.id ?? null, cardId: card?.id ?? null },
+    });
+    return `Importados ${created} lançamentos` + (card ? ` no cartão ${card.name}` : account ? ` na conta ${account.name}` : '') +
+      (items.length - chosen.length ? `; ${items.length - chosen.length} ficaram de fora (duplicados ou ignorados)` : '') + '.';
   }));
 
   server.registerTool('criar_conta', {
