@@ -18,6 +18,19 @@ const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 const today = () => new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10); // horário de Brasília
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+const INSTRUCTIONS = `Conector do painel de finanças pessoais do usuário (valores em reais).
+Antes de lançar qualquer coisa, confirme com o usuário tudo o que faltar ou estiver ambíguo, uma pergunta por vez:
+1. tipo (despesa ou receita);
+2. descrição (o nome do lançamento);
+3. valor;
+4. categoria: chame listar_categorias e mostre as opções do tipo certo para ele escolher;
+5. forma de pagamento e conta ou cartão: chame listar_contas_e_cartoes e mostre as opções;
+6. data (se ele não disser, pergunte se é hoje).
+Depois mostre um resumo e só chame adicionar_lancamento quando ele confirmar.
+Para corrigir algo lançado errado (nome, valor, categoria, data, conta), ache o lançamento com listar_lancamentos
+e use editar_lancamento com o id; para desfazer, apagar_lancamento (vai para a lixeira e pode ser restaurado no painel).
+Sempre diga ao usuário o que foi feito.`;
+
 function buildServer(base: string) {
   async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
     const res = await fetch(`${base}/api${path}`, {
@@ -44,7 +57,7 @@ function buildServer(base: string) {
     try { return ok(await fn(a)); } catch (e) { return fail(e); }
   };
 
-  const server = new McpServer({ name: 'financas-pessoais', version: '1.0.0' });
+  const server = new McpServer({ name: 'financas-pessoais', version: '1.1.0' }, { instructions: INSTRUCTIONS });
 
   server.registerTool('listar_contas_e_cartoes', {
     description: 'Lista as contas (com saldo atual) e os cartões de crédito cadastrados.',
@@ -86,7 +99,7 @@ function buildServer(base: string) {
 
   server.registerTool('adicionar_lancamento', {
     description:
-      'Registra uma despesa ou receita à vista. Para compra parcelada use adicionar_compra_parcelada. ' +
+      'Registra uma despesa ou receita à vista. Só chame depois de confirmar com o usuário descrição, valor, categoria, pagamento e data. Para compra parcelada use adicionar_compra_parcelada. ' +
       'Categoria, conta e cartão podem ser passados pelo nome; se não existir, a resposta lista as opções.',
     inputSchema: {
       tipo: z.enum(['despesa', 'receita']),
@@ -137,6 +150,62 @@ function buildServer(base: string) {
       body: { description: a.descricao, totalAmount: a.valor_total, installments: a.parcelas, categoryId: category.id, date: a.data ?? today(), cardId: card?.id },
     });
     return `Compra parcelada registrada: "${a.descricao}", ${a.parcelas}x de ${brl(a.valor_total / a.parcelas)} (total ${brl(a.valor_total)})${card ? ` no ${card.name}` : ''}.`;
+  }));
+
+  server.registerTool('editar_lancamento', {
+    description:
+      'Corrige um lançamento já feito. Passe o id (de listar_lancamentos) e só os campos que mudam. ' +
+      'Categoria, conta e cartão podem ser passados pelo nome.',
+    inputSchema: {
+      id: z.number().int().positive(),
+      descricao: z.string().min(2).max(160).optional(),
+      valor: z.number().positive().optional(),
+      categoria: z.string().optional(),
+      data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      forma_pagamento: z.enum(['pix', 'debito', 'credito', 'dinheiro', 'boleto']).optional(),
+      conta: z.string().optional(),
+      cartao: z.string().optional(),
+      observacao: z.string().max(500).optional(),
+    },
+  }, run(async (a) => {
+    type Tx = { description: string; amount: number; type: 'income' | 'expense'; categoryId: number; categoryName?: string; date: string; notes: string | null;
+      paymentMethod: string | null; cardId: number | null; accountId: number | null };
+    const t = await api<Tx>(`/transactions/${a.id}`);
+    const body = {
+      description: t.description, amount: t.amount, categoryId: t.categoryId, date: String(t.date).slice(0, 10), notes: t.notes,
+      paymentMethod: t.paymentMethod, cardId: t.cardId, accountId: t.accountId,
+    };
+    const changed: string[] = [];
+    if (a.descricao) { body.description = a.descricao; changed.push(`nome "${a.descricao}"`); }
+    if (a.valor) { body.amount = a.valor; changed.push(`valor ${brl(a.valor)}`); }
+    if (a.data) { body.date = a.data; changed.push(`data ${a.data.split('-').reverse().join('/')}`); }
+    if (a.observacao !== undefined) { body.notes = a.observacao; changed.push('observação'); }
+    if (a.categoria) {
+      const cats = await api<Category[]>('/categories');
+      const c = pick(cats.filter((x) => x.type === t.type), a.categoria, 'a categoria');
+      body.categoryId = c.id; changed.push(`categoria ${c.name}`);
+    }
+    if (a.cartao) {
+      const card = pick(await api<Card[]>('/cards'), a.cartao, 'o cartão');
+      Object.assign(body, { cardId: card.id, accountId: null, paymentMethod: 'credito' }); changed.push(`cartão ${card.name}`);
+    } else if (a.conta) {
+      const acc = pick(await api<Account[]>('/accounts'), a.conta, 'a conta');
+      Object.assign(body, { accountId: acc.id, cardId: null }); changed.push(`conta ${acc.name}`);
+      if (body.paymentMethod === 'credito') body.paymentMethod = null;
+    }
+    if (a.forma_pagamento) { body.paymentMethod = a.forma_pagamento; changed.push(`pagamento ${a.forma_pagamento}`); if (a.forma_pagamento !== 'credito') body.cardId = null; }
+    if (!changed.length) throw new Error('Nada para mudar: diga qual campo corrigir.');
+    await api(`/transactions/${a.id}`, { method: 'PUT', body });
+    return `Lançamento #${a.id} ("${t.description}") corrigido: ${changed.join(', ')}.`;
+  }));
+
+  server.registerTool('apagar_lancamento', {
+    description: 'Apaga um lançamento pelo id. Ele vai para a lixeira do painel e pode ser restaurado por 30 dias. Confirme com o usuário antes.',
+    inputSchema: { id: z.number().int().positive() },
+  }, run(async ({ id }) => {
+    const t = await api<{ description: string; amount: number }>(`/transactions/${id}`);
+    await api(`/transactions/${id}`, { method: 'DELETE' });
+    return `Lançamento #${id} ("${t.description}", ${brl(t.amount)}) foi para a lixeira. Dá para restaurar em Ajustes → Lixeira.`;
   }));
 
   server.registerTool('criar_conta', {
