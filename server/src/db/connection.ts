@@ -52,7 +52,11 @@ type Queryable = pg.Pool | pg.PoolClient;
  */
 const current = new AsyncLocalStorage<{ schema: string }>();
 export const asUser = <T>(schema: string, fn: () => T): T => current.run({ schema }, fn);
-export const currentSchema = () => current.getStore()?.schema ?? null;
+// O schema do dono (public) já é o padrão da conexão: nem precisa de SET, o que economiza conexões e idas ao banco.
+export const currentSchema = () => {
+  const s = current.getStore()?.schema ?? null;
+  return s === 'public' ? null : s;
+};
 const SCHEMA_RE = /^(public|u_\d+)$/;
 export function quoteSchema(schema: string) {
   if (!SCHEMA_RE.test(schema)) throw new Error(`schema inválido: ${schema}`);
@@ -117,6 +121,8 @@ export function createPool(overrides: { connectionLimit?: number } = {}): Pool {
     connectionString: config.db.url,
     ssl: config.db.ssl ? { rejectUnauthorized: false } : undefined,
     max: overrides.connectionLimit ?? config.db.max,
+    // Na Vercel cada instância segura conexões; solta as ociosas logo para não estourar o limite do banco.
+    idleTimeoutMillis: 5_000,
   });
   async function scopedRun(sql: string, params?: Params) {
     if (!currentSchema()) return run(pool, sql, params);

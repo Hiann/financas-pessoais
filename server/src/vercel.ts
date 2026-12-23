@@ -5,7 +5,7 @@ import { createRepository } from './db/repository.ts';
 import { createApp } from './app.ts';
 
 // Na Vercel cada instância é curta: poucas conexões por instância bastam.
-const pool = createPool({ connectionLimit: 3 });
+const pool = createPool({ connectionLimit: 2 });
 const app = createApp(pool, createRepository(pool));
 
 /** Online, o painel só abre com senha e segredo de sessão definidos (dados financeiros nunca ficam abertos). */
