@@ -41,13 +41,16 @@ function toInput(t: Transaction) {
 }
 
 /** Célula que vira campo de texto ao clicar. Enter salva, Esc cancela. */
+/** No celular nada se edita direto na linha: o toque abre o pop-up de edição. */
+const isPhone = () => window.matchMedia('(max-width: 600px)').matches;
+
 function InlineEdit({ value, display, onSave, className, numeric }: { value: string; display: ReactNode; onSave: (v: string) => Promise<void>; className?: string; numeric?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(value);
   const [busy, setBusy] = useState(false);
   if (!editing) {
     return (
-      <button className={`inline-edit ${className ?? ''}`} title="Clique para editar" onClick={() => { setText(value); setEditing(true); }}>
+      <button className={`inline-edit ${className ?? ''}`} title="Clique para editar" onClick={() => { if (isPhone()) return; setText(value); setEditing(true); }}>
         {display}
       </button>
     );
@@ -236,8 +239,9 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
               className={`table__row table__row--${t.type}`}
               onClick={(e) => {
                 // No celular, tocar na linha abre a edição (os ícones ficam escondidos).
-                if (!window.matchMedia('(max-width: 600px)').matches) return;
-                if ((e.target as HTMLElement).closest('button, a, input, select, textarea')) return;
+                if (!isPhone()) return;
+                const hit = (e.target as HTMLElement).closest('button, a, input, select, textarea');
+                if (hit && !hit.matches('.inline-edit, .paid-badge')) return;
                 onEdit(t);
               }}
             >
@@ -251,7 +255,7 @@ export function TransactionsTable({ month, page, categories, filters, onFilters,
                     <button
                       type="button"
                       className={`paid-badge ${t.paidAt ? 'is-paid' : t.date < today() ? 'is-late' : ''}`}
-                      onClick={() => togglePaid(t)}
+                      onClick={() => { if (!isPhone()) togglePaid(t); }}
                       title={t.paidAt ? 'Clique para voltar a "a pagar"' : 'Clique para marcar como quitado hoje'}
                     >
                       {t.paidAt ? `quitado ${dateLabel(t.paidAt).slice(0, 5)}` : t.date < today() ? 'atrasado' : 'a pagar'}

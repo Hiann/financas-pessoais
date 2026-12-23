@@ -85,7 +85,7 @@ export function Sidebar({ page, onPage, collapsed, onToggle, badges, onLogout }:
 }
 
 /** Barra fixa embaixo (celular), com o botão de lançar no meio. */
-export function BottomNav({ page, onPage, onAdd, badges }: { page: Page; onPage: (p: Page) => void; onAdd: () => void; badges: Partial<Record<Page, number>> }) {
+export function BottomNav({ page, onPage, onAdd, badges, onLogout }: { page: Page; onPage: (p: Page) => void; onAdd: () => void; badges: Partial<Record<Page, number>>; onLogout?: () => void }) {
   const [more, setMore] = useState(false);
   const byId = (id: Page) => PAGES.find((p) => p.id === id)!;
   const left = [byId('home'), byId('transactions')];
@@ -110,6 +110,12 @@ export function BottomNav({ page, onPage, onAdd, badges }: { page: Page; onPage:
               <span>{p.label}</span>
             </button>
           ))}
+          {onLogout && (
+            <button role="menuitem" className="is-logout" onClick={() => { setMore(false); onLogout(); }}>
+              <IconLogout />
+              <span>Sair</span>
+            </button>
+          )}
         </div>
       )}
       <nav className="bottomnav" aria-label="Menu">

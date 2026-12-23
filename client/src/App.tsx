@@ -280,7 +280,7 @@ function Dashboard({ authRequired, onLogout }: { authRequired: boolean; onLogout
         </main>
       </div>
 
-      <BottomNav page={page} onPage={setPage} onAdd={() => setModal({ kind: 'create' })} badges={badges} />
+      <BottomNav page={page} onPage={setPage} onAdd={() => setModal({ kind: 'create' })} badges={badges} onLogout={authRequired ? onLogout : undefined} />
 
       <Modal open={modal?.kind === 'create' || modal?.kind === 'edit'} title={modal?.kind === 'edit' ? 'Editar lançamento' : 'Novo lançamento'} onClose={() => setModal(null)}>
         {(modal?.kind === 'create' || modal?.kind === 'edit') && (

@@ -657,3 +657,6 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   .bottomnav__sheet { bottom: calc(88px + env(safe-area-inset-bottom)); border-radius: 22px;
     background: color-mix(in srgb, var(--bg-alt) 88%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 }
+.bottomnav__sheet:has(.is-logout) { grid-template-columns: repeat(4, 1fr); }
+.bottomnav__sheet button.is-logout { color: var(--down, #ef4444); }
+@media (max-width: 600px) { .table__row { cursor: pointer; } .table__row .inline-edit, .table__row .paid-badge { pointer-events: none; } }
