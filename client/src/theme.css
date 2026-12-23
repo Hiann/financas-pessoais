@@ -551,3 +551,12 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .paid-badge.is-late { border-color: color-mix(in srgb, var(--bad, #ef4444) 50%, transparent); background: color-mix(in srgb, var(--bad, #ef4444) 12%, transparent); color: var(--bad, #ef4444); }
 .paid-badge.is-paid { border-color: color-mix(in srgb, var(--good, #22c55e) 40%, transparent); background: color-mix(in srgb, var(--good, #22c55e) 10%, transparent); color: var(--good, #22c55e); }
 .paid-badge:hover { filter: brightness(1.15); }
+
+/* Tabela: coluna de ações do tamanho dos botões, valor com respiro */
+@media (min-width: 721px) {
+  .table__head, .table__row { grid-template-columns: 56px minmax(0, 2fr) minmax(0, 1fr) 124px 144px; column-gap: 16px; }
+  .table__row > * { min-width: 0; }
+  .table__row .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .table__amount { text-align: right; }
+  .table__actions { gap: 4px; padding-left: 12px; border-left: 1px solid var(--border); }
+}
