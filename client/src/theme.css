@@ -519,3 +519,24 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .login__box .form__error { text-align: center; margin: -8px 0 0; }
 @keyframes login-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
 @media (max-width: 600px) { .login__box { padding: 32px 22px 26px; } }
+
+/* Luz que segue o mouse */
+.login {
+  --mx: 50%; --my: 35%;
+  background:
+    radial-gradient(520px 520px at var(--mx) var(--my), color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
+    radial-gradient(900px 600px at 50% 30%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 70%),
+    var(--bg);
+}
+.login::before {
+  opacity: .7;
+  mask-image: radial-gradient(380px circle at var(--mx) var(--my), #000 0, transparent 75%);
+  -webkit-mask-image: radial-gradient(380px circle at var(--mx) var(--my), #000 0, transparent 75%);
+}
+.login::after {
+  content: ''; position: absolute; z-index: -1; width: 220px; height: 220px; border-radius: 50%;
+  left: var(--mx); top: var(--my); transform: translate(-50%, -50%);
+  background: color-mix(in srgb, var(--accent) 35%, transparent); filter: blur(70px); opacity: .55;
+  pointer-events: none; animation: glow-pulse 4s ease-in-out infinite;
+}
+@keyframes glow-pulse { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.25); } }
