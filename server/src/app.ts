@@ -13,7 +13,7 @@ import { extrasRouter } from './routes/extras.ts';
 import { accountsRouter } from './routes/accounts.ts';
 import { createAccounts } from './db/accounts.ts';
 import { createExtras, ExtrasError } from './db/extras.ts';
-import { authRequired, isAuthenticated, login, logout, requireAuth } from './auth.ts';
+import { authRequired, checkSession, login, logout, requireAuth } from './auth.ts';
 
 export function createApp(pool: Pool, repo: Repository) {
   const app = express();
@@ -37,7 +37,7 @@ export function createApp(pool: Pool, repo: Repository) {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
-  app.get('/api/session', (req, res) => res.json({ required: authRequired(), authenticated: isAuthenticated(req) }));
+  app.get('/api/session', (req, res) => res.json({ required: authRequired(), authenticated: checkSession(req, res) }));
   app.post('/api/login', login);
   app.post('/api/logout', logout);
   app.use('/api', requireAuth);

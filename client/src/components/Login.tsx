@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/client';
 import { Logo } from './Logo';
+import { IconEye, IconEyeOff } from './Icons';
 
 export function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -29,7 +31,12 @@ export function Login({ onDone }: { onDone: () => void }) {
         <p className="login__hint">Acesso protegido. Digite sua senha para entrar.</p>
         <label className="field">
           <span>Senha</span>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus required autoComplete="current-password" />
+          <span className="password">
+            <input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} autoFocus required autoComplete="current-password" />
+            <button type="button" className="password__toggle" onClick={() => setShow((v) => !v)} aria-label={show ? 'Esconder a senha' : 'Mostrar a senha'} title={show ? 'Esconder a senha' : 'Mostrar a senha'}>
+              {show ? <IconEyeOff /> : <IconEye />}
+            </button>
+          </span>
         </label>
         {error && <p className="form__error">{error}</p>}
         <button className="btn btn--primary" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>

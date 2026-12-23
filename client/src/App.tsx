@@ -35,6 +35,16 @@ function readPage(): Page {
 
 function Dashboard({ authRequired, onLogout }: { authRequired: boolean; onLogout: () => void }) {
   const toast = useToast();
+
+  // Com o site aberto, renova a sessão a cada 2 minutos; fechado, ela cai em 10.
+  useEffect(() => {
+    if (!authRequired) return;
+    const beat = () => api.session().then((s) => { if (!s.authenticated) window.dispatchEvent(new Event('financas:auth')); }).catch(() => {});
+    const id = window.setInterval(beat, 2 * 60_000);
+    const onVisible = () => { if (document.visibilityState === 'visible') beat(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', onVisible); };
+  }, [authRequired]);
   const [page, setPageState] = useState<Page>(readPage);
   const [month, setMonth] = useState(currentMonth);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
