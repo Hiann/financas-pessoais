@@ -717,3 +717,12 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
     border-bottom: 1px solid color-mix(in srgb, var(--text-1) 8%, transparent); }
 }
 @keyframes modal-pop { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+
+/* Celular: só a caixa do pop-up rola, com barrinha fina dentro das bordas arredondadas */
+@media (max-width: 720px) {
+  .modal, .modal--wide { overflow: hidden !important; border-radius: 22px; }
+  .modal__box { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text-1) 25%, transparent) transparent; }
+  .modal__box::-webkit-scrollbar { width: 4px; }
+  .modal__box::-webkit-scrollbar-track { background: transparent; margin: 18px 0; }
+  .modal__box::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text-1) 25%, transparent); border-radius: 4px; }
+}
