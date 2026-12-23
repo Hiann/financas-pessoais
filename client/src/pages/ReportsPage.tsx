@@ -7,6 +7,7 @@ import type { DayTotal, MonthSummary, MonthTotals } from '../types';
 import { CumulativeChart } from '../components/CumulativeChart';
 import { WeeklyChart } from '../components/WeeklyChart';
 import { Tabs, useTab } from '../components/Tabs';
+import { TrendChart } from '../components/TrendChart';
 import { addMonths, money, monthLabel } from '../utils/format';
 
 interface Props {
@@ -19,7 +20,7 @@ interface Props {
   onPickRange: (from: string, to: string) => void;
 }
 
-const TABS = ['summary', 'weeks', 'days', 'year', 'compare'] as const;
+const TABS = ['summary', 'trend', 'weeks', 'days', 'year', 'compare'] as const;
 type Tab = (typeof TABS)[number];
 
 function monthOptions(around: string) {
@@ -123,6 +124,7 @@ export function ReportsPage({ month, monthly, summary, daily, onSelectMonth, onP
         onChange={setTab}
         tabs={[
           { id: 'summary', label: 'Resumo' },
+          { id: 'trend', label: 'Evolução' },
           { id: 'weeks', label: 'Semanas' },
           { id: 'days', label: 'Dia a dia' },
           { id: 'year', label: '12 meses' },
@@ -145,6 +147,15 @@ export function ReportsPage({ month, monthly, summary, daily, onSelectMonth, onP
             {summary ? <CategoryDonut items={summary.byCategory} total={summary.expense} onPick={onPickCategory} /> : <div className="skeleton skeleton--block" />}
           </section>
         </div>
+      )}
+      {tab === 'trend' && (
+        <section className="panel">
+          <header className="panel__head">
+            <h3>Como seus gastos mudam mês a mês</h3>
+            <span className="panel__meta">toque numa categoria para destacar</span>
+          </header>
+          <TrendChart month={month} onPickCategory={onPickCategory} />
+        </section>
       )}
       {tab === 'weeks' && (
         <section className="panel">

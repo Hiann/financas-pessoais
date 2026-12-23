@@ -94,7 +94,9 @@ export const api = {
   setPaid: (id: number, date?: string) => request<Transaction>(`/transactions/${id}/paid`, json('POST', date ? { date } : {})),
   unsetPaid: (id: number) => request<Transaction>(`/transactions/${id}/paid`, { method: 'DELETE' }),
   summary: (month: string) => request<MonthSummary>(`/summary?month=${month}`),
-  week: () => request<WeekSummary>('/summary/week'),
+  week: (date?: string) => request<WeekSummary>(`/summary/week${date ? `?date=${date}` : ''}`),
+  trend: (end: string, months = 6) =>
+    request<{ months: string[]; categories: { categoryId: number; name: string; color: string; totals: number[] }[] }>(`/summary/trend?end=${end}&months=${months}`),
   monthly: (end: string, months = 12) => request<MonthTotals[]>(`/summary/monthly?end=${end}&months=${months}`),
   setBudget: (categoryId: number, month: string, amount: number) => request<unknown>('/budgets', json('PUT', { categoryId, month, amount })),
   copyBudgets: (month: string) => request<{ copied: number }>('/budgets/copy', json('POST', { month })),

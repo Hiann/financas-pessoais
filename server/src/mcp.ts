@@ -44,6 +44,7 @@ Extrato ou fatura do banco (PDF, print, CSV ou OFX que o usuário mandar): use i
 - Depois chame de novo com confirmar=true, com os mesmos itens e os ajustes que ele pedir. Duplicados ficam de fora, a não ser que ele peça.
 Para perguntas sobre gastos ("quanto gastei com mercado?", "onde estou gastando mais?"), use resumo_do_mes, resumo_da_semana
 e listar_lancamentos (com busca) e responda com números; aponte o que fugiu do normal comparando com o mês anterior.
+Resumo da semana sem pedir: na primeira resposta de cada conversa, chame resumo_da_semana e abra com 2 linhas (total gasto, comparação com a semana anterior e a categoria que mais pesou); depois siga com o pedido. Se for segunda-feira, use a semana que terminou ontem.
 Sempre diga ao usuário o que foi feito.`;
 
 function buildServer(base: string, uid: number) {

@@ -536,6 +536,27 @@ export function createRepository(pool: Pool) {
     },
 
     /** Receitas e despesas de cada mês, terminando em `endMonth`. Meses sem lançamento vêm zerados. */
+    /** Gasto de cada categoria mês a mês, para ver o que subiu ou caiu. */
+    async categoryTrend(endMonth: string, months: number) {
+      const startMonth = addMonths(endMonth, -(months - 1));
+      const list = Array.from({ length: months }, (_, i) => addMonths(startMonth, i));
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT c.id AS categoryId, c.name, c.color, to_char(t.date, 'YYYY-MM') AS month, SUM(t.amount) AS total
+         FROM transactions t JOIN categories c ON c.id = t.category_id
+         WHERE t.type = 'expense' AND t.date >= ? AND t.date < ?
+         GROUP BY c.id, c.name, c.color, month`,
+        [monthRange(startMonth)[0], monthRange(endMonth)[1]],
+      );
+      const map = new Map<number, { categoryId: number; name: string; color: string; totals: number[] }>();
+      for (const r of rows) {
+        const id = Number(r.categoryId);
+        if (!map.has(id)) map.set(id, { categoryId: id, name: r.name, color: r.color, totals: list.map(() => 0) });
+        map.get(id)!.totals[list.indexOf(r.month)] = round(Number(r.total));
+      }
+      const categories = [...map.values()].sort((a, b) => b.totals.reduce((s, v) => s + v, 0) - a.totals.reduce((s, v) => s + v, 0));
+      return { months: list, categories };
+    },
+
     async monthlyTotals(endMonth: string, months: number): Promise<MonthTotals[]> {
       const startMonth = addMonths(endMonth, -(months - 1));
       const [rows] = await pool.query<RowDataPacket[]>(

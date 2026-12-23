@@ -26,6 +26,14 @@ export function summaryRouter(repo: Repository) {
     res.json(await repo.monthlyTotals(parsed.data.end, parsed.data.months));
   });
 
+  router.get('/summary/trend', async (req, res) => {
+    const parsed = z
+      .object({ end: monthSchema.default(currentMonth()), months: z.coerce.number().int().min(2).max(12).default(6) })
+      .safeParse(req.query);
+    if (!parsed.success) return void res.status(400).json({ error: firstError(parsed.error) });
+    res.json(await repo.categoryTrend(parsed.data.end, parsed.data.months));
+  });
+
   router.get('/summary/daily', async (req, res) => {
     const parsed = monthSchema.default(currentMonth()).safeParse(req.query.month);
     if (!parsed.success) return void res.status(400).json({ error: firstError(parsed.error) });

@@ -13,6 +13,7 @@ import { ToastProvider, useToast } from './components/Toast';
 import { fileToBase64, TransactionForm, type FormResult } from './components/TransactionForm';
 import { EMPTY_FILTERS, TransactionsTable } from './components/TransactionsTable';
 import { BankImport } from './components/BankImport';
+import { WeeklyRecap } from './components/WeeklyRecap';
 import { useFinance } from './hooks/useFinance';
 import { HomePage } from './pages/HomePage';
 import { PlanningPage } from './pages/PlanningPage';
@@ -287,6 +288,7 @@ function Dashboard({ authRequired, onLogout }: { authRequired: boolean; onLogout
           <TransactionForm categories={categories} cards={cards} accounts={accounts} initial={modal.kind === 'edit' ? modal.transaction : undefined} onSubmit={saveTransaction} onCancel={() => setModal(null)} />
         )}
       </Modal>
+      <WeeklyRecap />
       <Modal open={modal?.kind === 'shortcuts'} title="Atalhos de teclado" onClose={() => setModal(null)}>
         <Shortcuts />
       </Modal>
