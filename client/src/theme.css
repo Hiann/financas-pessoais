@@ -31,7 +31,8 @@
 }
 
 body { font-family: var(--sans); font-size: 14px; line-height: 1.5; color: var(--text-2); }
-body::before { display: none; }
+/* Grade de pontos fixa no fundo (vem do portfólio): o conteúdo rola por cima dela. */
+body::before { display: block; }
 h1, h2, h3 { font-family: var(--sans); letter-spacing: -0.01em; }
 .num, .hero__big, .hero__mid, .stat__value, .due__amount, .top-list__value, .accounts__balance, .table__amount, .credit-card__total, .goal__pct strong, .compare__vals, .pay__summary strong, .account-chip strong {
   font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
