@@ -17,7 +17,8 @@
         var pref = localStorage.getItem('financas_theme') || 'system';
         var dark = pref === 'system' ? !window.matchMedia('(prefers-color-scheme: light)').matches : pref !== 'light';
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-        if (localStorage.getItem('financas_privacy') === '1') document.documentElement.dataset.privacy = 'on';
+        // Sempre abre com os valores escondidos; o olhinho mostra só nesta sessão.
+        document.documentElement.dataset.privacy = 'on';
       })();
     </script>
   </head>
