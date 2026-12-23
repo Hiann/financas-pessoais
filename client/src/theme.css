@@ -613,3 +613,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .bottomnav__sheet button svg { width: 22px; height: 22px; }
 .bottomnav__sheet button.is-active, .bottomnav__sheet button:active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 @keyframes sheetUp { from { opacity: 0; transform: translateY(10px); } }
+
+/* Botão + sempre redondo (o navegador do celular esticava a altura) */
+.bottomnav__add { padding: 0 !important; width: 56px !important; height: 56px !important; min-width: 56px; min-height: 56px; max-height: 56px;
+  aspect-ratio: 1 / 1; align-self: start; box-sizing: border-box !important; border-radius: 50% !important; line-height: 0; }
