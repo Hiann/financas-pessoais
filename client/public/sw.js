@@ -1,6 +1,6 @@
 // Service worker simples: guarda a "casca" do app para abrir rápido e funcionar como aplicativo instalado.
 // Os dados (/api) sempre vêm da rede, para nunca mostrar valores velhos.
-const CACHE = 'financas-v1';
+const CACHE = 'financas-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon-192.png'])));
@@ -17,7 +17,8 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api')) return;
   // Rede primeiro; se estiver sem internet, usa o que está guardado.
   event.respondWith(
-    fetch(event.request)
+    // A página (index.html) sempre vem fresca da rede, para pegar a versão nova do app.
+    fetch(event.request, event.request.mode === 'navigate' ? { cache: 'no-store' } : undefined)
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
