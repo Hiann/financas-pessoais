@@ -660,3 +660,21 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .bottomnav__sheet:has(.is-logout) { grid-template-columns: repeat(4, 1fr); }
 .bottomnav__sheet button.is-logout { color: var(--down, #ef4444); }
 @media (max-width: 600px) { .table__row { cursor: pointer; } .table__row .inline-edit, .table__row .paid-badge { pointer-events: none; } }
+
+/* Celular: grade de pontos do fundo, sutil (igual à do computador e do portfólio) */
+@media (max-width: 720px) {
+  body::before {
+    display: block !important; z-index: 0 !important;
+    background-image: radial-gradient(circle, var(--grid-dot) 1px, transparent 1.2px) !important;
+    background-size: 22px 22px !important;
+    mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) !important;
+    -webkit-mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) !important;
+  }
+  .app, .app__main { position: relative; z-index: 1; background: transparent !important; }
+}
+@media (max-width: 720px) {
+  body::before {
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--text-1) 16%, transparent) 1.1px, transparent 1.6px) !important;
+    mask-image: none !important; -webkit-mask-image: none !important; opacity: 1 !important;
+  }
+}
