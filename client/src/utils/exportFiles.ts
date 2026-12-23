@@ -3,7 +3,8 @@ import type { Filters, Transaction, TransactionPage } from '../types';
 
 const METHOD: Record<string, string> = { pix: 'Pix', debito: 'Débito', credito: 'Crédito', dinheiro: 'Dinheiro', boleto: 'Boleto' };
 const br = (iso: string) => iso.split('-').reverse().join('/');
-const money = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+// O PDF usa fonte padrão (sem os espaços especiais que o toLocaleString põe depois do R$): troca por espaço comum.
+const money = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/[\u00a0\u202f]/g, ' ');
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const monthName = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} de ${m.slice(0, 4)}`;
 
@@ -93,7 +94,7 @@ export async function exportPdf(month: string, filters: Filters) {
   const after = (doc as any).lastAutoTable.finalY + 20;
   autoTable(doc, {
     startY: after,
-    head: [['Data', 'Descrição', 'Categoria', 'Pagamento', 'Situação', 'Valor']],
+    head: [['Data', 'Descrição', 'Categoria', 'Pagamento', 'Situação', { content: 'Valor', styles: { halign: 'right' } }]],
     body: rows.map((t) => [
       br(t.date),
       t.description + parcel(t),
@@ -105,9 +106,9 @@ export async function exportPdf(month: string, filters: Filters) {
     theme: 'striped',
     styles: { fontSize: 8, cellPadding: 4 },
     headStyles: { fillColor: [40, 40, 40] },
-    columnStyles: { 0: { cellWidth: 52 }, 5: { halign: 'right', cellWidth: 72 } },
+    columnStyles: { 0: { cellWidth: 56 }, 1: { cellWidth: 'auto' }, 2: { cellWidth: 82 }, 3: { cellWidth: 100 }, 4: { cellWidth: 86 }, 5: { halign: 'right', cellWidth: 78, fontStyle: 'bold' } },
     didParseCell: (d) => {
-      if (d.section === 'body' && d.column.index === 5) d.cell.styles.textColor = rows[d.row.index].type === 'income' ? [22, 163, 74] : [40, 40, 40];
+      if (d.section === 'body' && d.column.index === 5) d.cell.styles.textColor = rows[d.row.index].type === 'income' ? [22, 163, 74] : [200, 50, 50];
     },
     margin: { left: 40, right: 40 },
   });
