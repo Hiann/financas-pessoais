@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
 import { config } from '../config.ts';
 
@@ -45,6 +46,38 @@ export function translate(sql: string, params: Params): [string, unknown[]] {
 
 type Queryable = pg.Pool | pg.PoolClient;
 
+/**
+ * Cada pessoa tem os dados num schema próprio do Postgres (o dono usa o "public").
+ * O pedido roda dentro de `asUser(schema, ...)` e toda consulta daquele pedido usa só esse schema.
+ */
+const current = new AsyncLocalStorage<{ schema: string }>();
+export const asUser = <T>(schema: string, fn: () => T): T => current.run({ schema }, fn);
+export const currentSchema = () => current.getStore()?.schema ?? null;
+const SCHEMA_RE = /^(public|u_\d+)$/;
+export function quoteSchema(schema: string) {
+  if (!SCHEMA_RE.test(schema)) throw new Error(`schema inválido: ${schema}`);
+  return `"${schema}"`;
+}
+
+/** Pega uma conexão já apontada para o schema do pedido (ou o padrão, fora de um pedido). */
+async function scopedClient(pool: pg.Pool) {
+  const client = await pool.connect();
+  const schema = currentSchema();
+  if (!schema) return { client, done: () => client.release() };
+  try {
+    await client.query(`SET search_path TO ${quoteSchema(schema)}`);
+  } catch (err) {
+    client.release(true);
+    throw err;
+  }
+  return {
+    client,
+    done: () => {
+      client.query('RESET search_path').then(() => client.release(), () => client.release(true));
+    },
+  };
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function run(target: Queryable, sql: string, params?: Params): Promise<[any, pg.FieldDef[]]> {
   const [text, values] = translate(sql, params);
@@ -85,17 +118,26 @@ export function createPool(overrides: { connectionLimit?: number } = {}): Pool {
     ssl: config.db.ssl ? { rejectUnauthorized: false } : undefined,
     max: overrides.connectionLimit ?? config.db.max,
   });
+  async function scopedRun(sql: string, params?: Params) {
+    if (!currentSchema()) return run(pool, sql, params);
+    const { client, done } = await scopedClient(pool);
+    try {
+      return await run(client, sql, params);
+    } finally {
+      done();
+    }
+  }
   return {
-    query: (sql, params) => run(pool, sql, params),
-    execute: (sql, params) => run(pool, sql, params),
+    query: (sql, params) => scopedRun(sql, params),
+    execute: (sql, params) => scopedRun(sql, params),
     async getConnection() {
-      const client = await pool.connect();
+      const { client, done } = await scopedClient(pool);
       return {
         query: (sql, params) => run(client, sql, params),
         beginTransaction: async () => void (await client.query('BEGIN')),
         commit: async () => void (await client.query('COMMIT')),
         rollback: async () => void (await client.query('ROLLBACK')),
-        release: () => client.release(),
+        release: done,
       };
     },
     end: () => pool.end(),

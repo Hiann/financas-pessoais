@@ -617,3 +617,43 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 /* Botão + sempre redondo (o navegador do celular esticava a altura) */
 .bottomnav__add { padding: 0 !important; width: 56px !important; height: 56px !important; min-width: 56px; min-height: 56px; max-height: 56px;
   aspect-ratio: 1 / 1; align-self: start; box-sizing: border-box !important; border-radius: 50% !important; line-height: 0; }
+
+/* Botão "Entrar com Google" */
+.google-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 46px; border-radius: 12px;
+  background: #fff; color: #1f1f1f; border: 1px solid #dadce0; font-weight: 600; text-decoration: none; }
+.google-btn:hover { background: #f5f5f5; }
+.login__or { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 12px; }
+.login__or::before, .login__or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.duet-link { display: grid; gap: 6px; margin: 6px 0 10px; }
+.duet-link__row { display: flex; gap: 8px; align-items: center; }
+.duet-link__row code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 8px 10px; border-radius: 8px; background: var(--bg-alt); font-size: 12px; }
+
+/* ===== Barra de baixo v3: cápsula flutuante, só ícones (estilo apps atuais) ===== */
+@media (max-width: 720px) {
+  .app__main, .app--mini .app__main { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+  .bottomnav {
+    left: 14px !important; right: 14px !important; bottom: calc(12px + env(safe-area-inset-bottom)) !important;
+    height: 64px !important; padding: 0 8px !important; border-radius: 32px !important;
+    grid-template-columns: repeat(5, 1fr) !important; align-items: center !important;
+    background: color-mix(in srgb, var(--bg-alt) 78%, transparent) !important;
+    backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid color-mix(in srgb, var(--text-1) 10%, transparent) !important;
+    box-shadow: 0 12px 34px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.04) !important;
+  }
+  .bottomnav__item { height: 48px !important; width: 100%; max-width: 64px; justify-self: center; padding: 0 !important;
+    display: grid !important; place-items: center !important; border-radius: 24px !important; color: var(--text-2) !important;
+    transition: background .2s, color .2s, transform .15s; }
+  .bottomnav__item::before { display: none !important; }
+  .bottomnav__item svg { width: 25px !important; height: 25px !important; }
+  .bottomnav__item.is-active { background: color-mix(in srgb, var(--text-1) 12%, transparent) !important; color: var(--text-1) !important; }
+  .bottomnav__item.is-active svg { stroke-width: 2.4; }
+  .bottomnav__item:active { transform: scale(.92); }
+  .bottomnav__badge { top: 6px !important; left: calc(50% + 7px) !important; }
+  /* "+" deixa de flutuar acima da barra: vira uma pílula laranja dentro da cápsula */
+  .bottomnav__add { margin: 0 !important; width: 52px !important; height: 44px !important; min-width: 52px; min-height: 44px; max-height: 44px;
+    aspect-ratio: auto; align-self: center !important; border: 0 !important; border-radius: 22px !important;
+    box-shadow: 0 6px 18px rgba(var(--accent-rgb), .45) !important; }
+  .bottomnav__add svg { width: 24px !important; height: 24px !important; stroke-width: 2.6; }
+  .bottomnav__sheet { bottom: calc(88px + env(safe-area-inset-bottom)); border-radius: 22px;
+    background: color-mix(in srgb, var(--bg-alt) 88%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+}

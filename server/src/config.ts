@@ -12,6 +12,15 @@ export const config = {
   sessionSecret: process.env.SESSION_SECRET ?? '',
   // Token secreto que vai no endereço do conector MCP (Duet / Claude). Vazio = conector desligado.
   mcpToken: process.env.MCP_TOKEN ?? '',
+  // Login com Google. Sem client id/secret, o botão do Google não aparece.
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID ?? '',
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
+  },
+  /** E-mail do dono: ao entrar com ele, vê os dados que já existem no painel. */
+  ownerEmail: (process.env.OWNER_EMAIL ?? '').trim().toLowerCase(),
+  /** Se preenchido (e-mails separados por vírgula), só essas pessoas podem entrar com Google. Vazio = qualquer conta Google. */
+  allowedEmails: (process.env.ALLOWED_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
   db: {
     // Ex.: postgres://usuario:senha@localhost:5433/financas
     url: process.env.DATABASE_URL ?? 'postgres://financas:financas123@localhost:5433/financas',

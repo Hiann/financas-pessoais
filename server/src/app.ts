@@ -14,9 +14,12 @@ import { accountsRouter } from './routes/accounts.ts';
 import { createAccounts } from './db/accounts.ts';
 import { createExtras, ExtrasError } from './db/extras.ts';
 import { mcpHandler } from './mcp.ts';
-import { authRequired, checkSession, login, logout, requireAuth } from './auth.ts';
+import { googleCallback, googleStart, login, logout, requireAuth, sessionInfo, setUsers } from './auth.ts';
+import { createUsers } from './db/users.ts';
+import { config } from './config.ts';
 
 export function createApp(pool: Pool, repo: Repository) {
+  setUsers(createUsers(pool, config.ownerEmail));
   const app = express();
   app.disable('x-powered-by');
   app.use(cors());
@@ -38,12 +41,16 @@ export function createApp(pool: Pool, repo: Repository) {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
-  app.get('/api/session', (req, res) => res.json({ required: authRequired(), authenticated: checkSession(req, res) }));
+  app.get('/api/session', (req, res, next) => sessionInfo(req, res).catch(next));
+  app.get('/api/auth/google', googleStart);
+  app.get('/api/auth/google/callback', (req, res, next) => googleCallback(req, res).catch(next));
   app.post('/api/login', login);
   app.post('/api/logout', logout);
   // Conector MCP: protegido pelo token secreto no próprio endereço.
   app.all('/api/mcp/:token', mcpHandler);
-  app.use('/api', requireAuth);
+  app.use('/api', (req, res, next) => requireAuth(req, res, next).catch(next));
+  // Link do Duet da pessoa logada (o dono usa o MCP_TOKEN configurado na Vercel).
+  app.get('/api/me', (_req, res) => res.json({ user: res.locals.user ?? null, mcpPath: res.locals.user?.mcpToken ? `/api/mcp/${res.locals.user.mcpToken}` : null }));
 
   // Rotas de extras antes das de lançamentos: /transactions/bulk e /transactions/:id/receipt.
   app.use('/api', accountsRouter(createAccounts(pool), repo));

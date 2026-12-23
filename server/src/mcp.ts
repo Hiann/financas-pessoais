@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { internalCookie, validMcpToken } from './auth.ts';
+import { internalCookie, mcpUser } from './auth.ts';
 
 /*
  * Conector MCP: deixa o Duet (ou o Claude) ver e lançar coisas no painel.
@@ -36,11 +36,11 @@ Gastos que se repetem todo mês (academia, aluguel, assinaturas) vão em criar_g
 pergunte se este mês já foi pago; se sim, chame pagar_gasto_fixo. Fixo cadastrado depois do vencimento só começa a cobrar no mês seguinte.
 Sempre diga ao usuário o que foi feito.`;
 
-function buildServer(base: string) {
+function buildServer(base: string, uid: number) {
   async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
     const res = await fetch(`${base}/api${path}`, {
       method: init?.method ?? 'GET',
-      headers: { 'Content-Type': 'application/json', Cookie: internalCookie() },
+      headers: { 'Content-Type': 'application/json', Cookie: internalCookie(uid) },
       body: init?.body === undefined ? undefined : JSON.stringify(init.body),
     });
     const text = await res.text();
@@ -318,11 +318,12 @@ function buildServer(base: string) {
 
 /** POST /api/mcp/:token — servidor MCP sem estado (Streamable HTTP). */
 export async function mcpHandler(req: Request, res: Response) {
-  if (!validMcpToken(String(req.params.token ?? ''))) return void res.status(404).json({ error: 'Rota não encontrada' });
+  const uid = await mcpUser(String(req.params.token ?? ''));
+  if (uid === null) return void res.status(404).json({ error: 'Rota não encontrada' });
   if (req.method !== 'POST') return void res.status(405).set('Allow', 'POST').json({ error: 'Use POST' });
   const proto = (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0] ?? req.protocol;
   const base = `${proto}://${req.headers['x-forwarded-host'] ?? req.headers.host}`;
-  const server = buildServer(base);
+  const server = buildServer(base, uid);
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   res.on('close', () => { transport.close(); server.close(); });
   await server.connect(transport);

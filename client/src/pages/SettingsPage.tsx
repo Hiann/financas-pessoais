@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { BankImport } from '../components/BankImport';
 import { useToast } from '../components/Toast';
@@ -25,6 +25,8 @@ interface Props {
 }
 
 export function SettingsPage({ categories, accounts, version, theme, onTheme, authRequired, onLogout, onChange }: Props) {
+  const [me, setMe] = useState<{ user: { email: string } | null; mcpPath: string | null } | null>(null);
+  useEffect(() => { if (authRequired) api.me().then(setMe).catch(() => {}); }, [authRequired]);
   const [tab, setTab] = useTab<Tab>('settings', 'accounts', TABS);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -135,7 +137,19 @@ export function SettingsPage({ categories, accounts, version, theme, onTheme, au
           <h3>Acesso</h3>
           {authRequired ? (
             <>
-              <p className="muted small">O painel está protegido por senha (definida em APP_PASSWORD no servidor). A sessão dura 30 dias neste navegador.</p>
+              <p className="muted small">
+                {me?.user ? <>Você entrou como <strong>{me.user.email}</strong>. </> : null}
+                A sessão fecha 10 minutos depois que você sai do site.
+              </p>
+              {me?.mcpPath && (
+                <div className="duet-link">
+                  <span className="muted small">Seu link do conector (Duet / Claude). Cole em "Adicionar conector personalizado". Não compartilhe: quem tiver o link mexe nas suas finanças.</span>
+                  <div className="duet-link__row">
+                    <code>{location.origin + me.mcpPath}</code>
+                    <button className="btn btn--ghost" onClick={() => navigator.clipboard.writeText(location.origin + me.mcpPath).then(() => toast('Link copiado'))}>Copiar</button>
+                  </div>
+                </div>
+              )}
               <button className="btn btn--ghost" onClick={onLogout}>Sair</button>
             </>
           ) : (

@@ -74,7 +74,9 @@ export const api = {
   loadDemo: () => request<{ created: number }>('/demo', json('POST', {})),
   reset: () => request<unknown>('/reset', json('POST', { confirm: 'APAGAR' })),
 
-  session: () => request<{ required: boolean; authenticated: boolean }>('/session'),
+  session: () =>
+    request<{ required: boolean; authenticated: boolean; google?: boolean; password?: boolean; user?: { email: string; name: string | null; picture: string | null } | null }>('/session'),
+  me: () => request<{ user: { email: string; name: string | null } | null; mcpPath: string | null }>('/me'),
   login: (password: string) => request<unknown>('/login', json('POST', { password })),
   logout: () => request<void>('/logout', { method: 'POST' }),
   exportUrl: (month: string, filters: Filters) => {

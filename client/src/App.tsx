@@ -310,11 +310,13 @@ function Dashboard({ authRequired, onLogout }: { authRequired: boolean; onLogout
 function Gate() {
   const [state, setState] = useState<'loading' | 'login' | 'ok'>('loading');
   const [required, setRequired] = useState(false);
+  const [methods, setMethods] = useState({ google: false, password: true });
   useEffect(() => {
     api
       .session()
       .then((s) => {
         setRequired(s.required);
+        setMethods({ google: !!s.google, password: s.password ?? true });
         setState(s.authenticated ? 'ok' : 'login');
       })
       .catch(() => setState('ok'));
@@ -323,7 +325,7 @@ function Gate() {
     return () => window.removeEventListener('financas:auth', onAuth);
   }, []);
   if (state === 'loading') return null;
-  if (state === 'login') return <Login onDone={() => setState('ok')} />;
+  if (state === 'login') return <Login onDone={() => setState('ok')} google={methods.google} password={methods.password} />;
   return (
     <Dashboard
       authRequired={required}

@@ -93,9 +93,8 @@ export function BottomNav({ page, onPage, onAdd, badges }: { page: Page; onPage:
   const extra = [byId('goals'), byId('reports'), byId('settings')];
   const go = (id: Page) => { setMore(false); onPage(id); };
   const render = (p: (typeof PAGES)[number]) => (
-    <button key={p.id} className={`bottomnav__item ${page === p.id ? 'is-active' : ''}`} onClick={() => go(p.id)} aria-current={page === p.id ? 'page' : undefined}>
+    <button key={p.id} className={`bottomnav__item ${page === p.id ? 'is-active' : ''}`} onClick={() => go(p.id)} aria-current={page === p.id ? 'page' : undefined} aria-label={p.label} title={p.label}>
       {p.icon}
-      <span>{p.short ?? p.label}</span>
       {badges[p.id] ? <i className="bottomnav__badge">{badges[p.id]}</i> : null}
     </button>
   );
@@ -119,9 +118,8 @@ export function BottomNav({ page, onPage, onAdd, badges }: { page: Page; onPage:
           <IconPlus />
         </button>
         {right.map(render)}
-        <button className={`bottomnav__item ${extraActive || more ? 'is-active' : ''}`} onClick={() => setMore(!more)} aria-expanded={more}>
+        <button className={`bottomnav__item ${extraActive || more ? 'is-active' : ''}`} onClick={() => setMore(!more)} aria-expanded={more} aria-label="Mais" title="Mais">
           <IconMore />
-          <span>Mais</span>
         </button>
       </nav>
     </>
