@@ -44,17 +44,13 @@
 
   .bottomnav__add { position: relative; flex: none; margin: 0 !important; width: 62px !important; height: 62px !important; min-width: 62px; min-height: 62px; max-height: 62px;
     border: 0 !important; background: none !important; color: #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, .28) !important;
-    
-    /* Vidro tingido: transparente como o da barra, com a cor mais presente embaixo e um reflexo leve no alto */
-    --vidro: radial-gradient(75% 40% at 50% 4%, rgba(255, 176, 110, .34), transparent),
-      radial-gradient(80% 45% at 50% 104%, rgba(255, 190, 120, .3), transparent),
-      linear-gradient(rgba(var(--accent-rgb), var(--tinta, .46)), rgba(var(--accent-rgb), calc(var(--tinta, .46) + .12)));
+    /* Vidro tingido: laranja vivo que ainda deixa passar o que está atrás, sem brilhos extras */
+    --vidro: linear-gradient(rgba(255, 142, 54, .84), rgba(255, 118, 24, .84));
     -webkit-tap-highlight-color: transparent; transition: transform .2s; }
   .bottomnav__add:active { transform: scale(.94); }
-  .bottomnav__add .glass { box-shadow: inset 0 1px 1px rgba(255, 255, 255, .55), inset 0 -5px 12px rgba(var(--accent-rgb), .4), inset 0 0 8px rgba(255, 255, 255, .1) !important; }
-  :root[data-theme='light'] .bottomnav__add { --tinta: .6; }
-  .bottomnav__add .glass::after { background: linear-gradient(145deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .25) 32%, rgba(255, 255, 255, .12) 62%, rgba(255, 255, 255, .7)); }
-  .bottomnav__add > svg:last-child { position: relative; width: 26px; height: 26px; stroke-width: 2.6; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
+  .bottomnav__add .glass { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28) !important; }
+  .bottomnav__add .glass::after { background: linear-gradient(135deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, .2) 28%, rgba(255, 255, 255, .12) 60%, rgba(255, 255, 255, .5)); }
+  .bottomnav__add > svg:last-child { position: relative; width: 26px; height: 26px; stroke-width: 2.6; }
 
   /* Menu do "Mais": uma segunda cápsula igual à barra, logo acima dela, que nasce do próprio botão */
   .bottomnav__scrim { background: rgba(0, 0, 0, .3); animation: vidro-fundo .25s ease-out; }
