@@ -106,6 +106,7 @@ export function BottomNav({ page, onPage, onAdd, badges, onLogout }: { page: Pag
       {more && <div className="bottomnav__scrim" onClick={() => setMore(false)} />}
       {more && (
         <div className="bottomnav__sheet" role="menu">
+          <LiquidGlass blur={14} />
           {extra.map((p) => (
             <button key={p.id} role="menuitem" className={page === p.id ? 'is-active' : ''} onClick={() => go(p.id)}>
               {p.icon}
