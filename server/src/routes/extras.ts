@@ -5,6 +5,7 @@ import type { Pool } from '../db/connection.ts';
 import { clearData, loadDemo } from '../db/demo.ts';
 import type { Extras } from '../db/extras.ts';
 import { currentMonth } from '../utils/month.ts';
+import { fileMatchesMime, securityLog } from '../security.ts';
 import { readReceiptFile, saveReceiptFile } from '../utils/receipts.ts';
 import { bulkSchema, cardSchema, dateSchema, depositSchema, firstError, goalSchema, monthSchema, receiptSchema } from './validation.ts';
 
@@ -94,6 +95,7 @@ export function extrasRouter(extras: Extras, pool: Pool) {
     if (!parsed.success) return void res.status(400).json({ error: firstError(parsed.error) });
     const buffer = Buffer.from(parsed.data.data, 'base64');
     if (buffer.length > 5 * 1024 * 1024) return void res.status(400).json({ error: 'Arquivo grande demais (máximo de 5 MB)' });
+    if (!fileMatchesMime(parsed.data.mime, buffer)) return void res.status(400).json({ error: 'O arquivo não é uma imagem ou PDF de verdade' });
     const file = `${id(req.params.id)}-${randomBytes(8).toString('hex')}.${EXT[parsed.data.mime]}`;
     await saveReceiptFile(pool, file, buffer);
     await extras.setReceipt(id(req.params.id), file, parsed.data.name, parsed.data.mime);
@@ -115,16 +117,22 @@ export function extrasRouter(extras: Extras, pool: Pool) {
   });
 
   // Backup, dados de exemplo e limpeza
-  router.get('/backup', async (_req, res) => {
+  router.get('/backup', async (req, res) => {
+    securityLog('backup_baixado', req, null, res.locals.user?.id ?? 0);
     const date = new Date().toISOString().slice(0, 10);
     res.setHeader('Content-Disposition', `attachment; filename="financas-backup-${date}.json"`);
     res.json(await extras.exportAll());
   });
-  router.post('/backup', big, async (req, res) => res.json({ restored: await extras.importAll(req.body) }));
+  router.post('/backup', big, async (req, res) => {
+    const restored = await extras.importAll(req.body);
+    securityLog('backup_restaurado', req, `${restored} registros`, res.locals.user?.id ?? 0);
+    res.json({ restored });
+  });
   router.post('/demo', async (_req, res) => res.json({ created: await loadDemo(pool) }));
   router.post('/reset', async (req, res) => {
     if (req.body?.confirm !== 'APAGAR') return void res.status(400).json({ error: 'Confirmação ausente' });
     await clearData(pool);
+    securityLog('dados_apagados', req, null, res.locals.user?.id ?? 0);
     res.json({ ok: true });
   });
 

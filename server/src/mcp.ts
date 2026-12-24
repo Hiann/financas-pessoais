@@ -2,7 +2,8 @@ import type { Request, Response } from 'express';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { internalCookie, mcpUser } from './auth.ts';
+import { internalCookie, mcpUser, lockedFor, registerFailure } from './auth.ts';
+import { clientIp, securityLog } from './security.ts';
 
 /*
  * Conector MCP: deixa o Duet (ou o Claude) ver e lançar coisas no painel.
@@ -426,8 +427,15 @@ Nas respostas seguintes, não repita.
 
 /** POST /api/mcp/:token — servidor MCP sem estado (Streamable HTTP). */
 export async function mcpHandler(req: Request, res: Response) {
+  // Quem erra o endereço secreto muitas vezes fica bloqueado (o bloqueio de senha e o do conector são separados).
+  const key = `mcp:${clientIp(req)}`.slice(0, 80);
+  if ((await lockedFor(key)) > 0) return void res.status(429).json({ error: 'Muitas tentativas' });
   const uid = await mcpUser(String(req.params.token ?? ''));
-  if (uid === null) return void res.status(404).json({ error: 'Rota não encontrada' });
+  if (uid === null) {
+    await registerFailure(key);
+    if ((await lockedFor(key)) > 0) securityLog('conector_bloqueado', req, 'muitos endereços errados');
+    return void res.status(404).json({ error: 'Rota não encontrada' });
+  }
   if (req.method !== 'POST') return void res.status(405).set('Allow', 'POST').json({ error: 'Use POST' });
   const proto = (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0] ?? req.protocol;
   const base = `${proto}://${req.headers['x-forwarded-host'] ?? req.headers.host}`;

@@ -18,16 +18,22 @@ import { importRouter } from './routes/import.ts';
 import { googleCallback, googleStart, login, logout, requireAuth, sessionInfo, setLimiterPool, setUsers } from './auth.ts';
 import { createUsers } from './db/users.ts';
 import { config } from './config.ts';
-import { sameOrigin, securityHeaders } from './security.ts';
+import { isWrite, rateLimit, sameOrigin, securityHeaders, setSecurityLogPool } from './security.ts';
 
 export function createApp(pool: Pool, repo: Repository) {
   setUsers(createUsers(pool, config.ownerEmail));
   setLimiterPool(pool);
+  setSecurityLogPool(pool);
   const app = express();
   app.disable('x-powered-by');
   // Sem CORS: a API só atende o próprio site. Cabeçalhos de segurança em tudo e bloqueio de pedidos vindos de outro site.
   app.use(securityHeaders);
   app.use(sameOrigin);
+  // Limites por IP: 600 leituras e 120 alterações por minuto na API; o conector tem o dele.
+  app.use('/api', rateLimit('api', 600, 60_000));
+  app.use('/api', rateLimit('write', 120, 60_000, isWrite));
+  app.use('/api/mcp', rateLimit('mcp', 120, 60_000));
+  app.use('/api/login', rateLimit('login', 20, 60_000));
   // Pedidos grandes (backup, importação, comprovante) têm limite próprio nas rotas deles.
   const smallJson = express.json({ limit: '50kb' });
   const BIG = /^\/api\/(backup|transactions\/bulk|transactions\/\d+\/receipt|import\/preview|import\/save|mcp\/[^/]+)$/;

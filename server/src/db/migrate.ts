@@ -30,6 +30,20 @@ export async function migrate(pool: Pool, log = console.log): Promise<string[]> 
       locked_until TIMESTAMPTZ,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`);
+  // Registro de segurança: entradas, bloqueios e ações perigosas (apagar tudo, restaurar backup).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS app.security_log (
+      id BIGSERIAL PRIMARY KEY,
+      at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      event VARCHAR(40) NOT NULL,
+      ip VARCHAR(64),
+      user_agent VARCHAR(200),
+      detail VARCHAR(300),
+      user_id INT
+    )`);
+  await pool.query('CREATE INDEX IF NOT EXISTS security_log_at ON app.security_log (at DESC)');
+  // Guarda só os últimos 180 dias.
+  await pool.query("DELETE FROM app.security_log WHERE at < NOW() - INTERVAL '180 days'");
   const [users] = await pool.query("SELECT schema_name AS schema FROM app.users WHERE schema_name <> 'public'");
   for (const u of users as { schema: string }[]) {
     ran.push(...(await asUser(u.schema, () => migrateSchema(pool, (m) => log(`${m} (${u.schema})`)))));

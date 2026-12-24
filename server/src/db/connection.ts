@@ -119,10 +119,15 @@ export interface Pool {
 export function createPool(overrides: { connectionLimit?: number } = {}): Pool {
   const pool = new pg.Pool({
     connectionString: config.db.url,
-    ssl: config.db.ssl ? { rejectUnauthorized: false } : undefined,
+    // TLS com conferência do certificado: se o servidor do banco não provar quem é, a conexão é recusada.
+    ssl: config.db.ssl ? { rejectUnauthorized: true } : undefined,
     max: overrides.connectionLimit ?? config.db.max,
     // Na Vercel cada instância segura conexões; solta as ociosas logo para não estourar o limite do banco.
     idleTimeoutMillis: 5_000,
+    // Nenhuma consulta pode travar o banco: passou de 15 s, o próprio Postgres cancela.
+    statement_timeout: 15_000,
+    query_timeout: 20_000,
+    connectionTimeoutMillis: 10_000,
   });
   async function scopedRun(sql: string, params?: Params) {
     if (!currentSchema()) return run(pool, sql, params);

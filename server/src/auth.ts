@@ -4,7 +4,7 @@ import { config } from './config.ts';
 import { asUser } from './db/connection.ts';
 import type { User, Users } from './db/users.ts';
 import type { Pool } from './db/connection.ts';
-import { clientIp } from './security.ts';
+import { clientIp, securityLog } from './security.ts';
 
 const COOKIE = 'financas_sessao';
 const STATE_COOKIE = 'financas_google';
@@ -24,7 +24,7 @@ export const setLimiterPool = (p: Pool) => void (limiterPool = p);
 // Por IP: 5 erros seguidos bloqueiam 1 minuto, e o bloqueio dobra a cada novo erro (até 30 min).
 // No geral: mais de 50 erros em 15 minutos (ataque de vários IPs) trava a senha por 15 minutos; o login com Google continua.
 const memory = new Map<string, { count: number; until: number; at: number }>();
-async function lockedFor(key: string): Promise<number> {
+export async function lockedFor(key: string): Promise<number> {
   if (!limiterPool) {
     const m = memory.get(key);
     return m && m.until > Date.now() ? m.until - Date.now() : 0;
@@ -35,7 +35,7 @@ async function lockedFor(key: string): Promise<number> {
   );
   return rows[0] ? Number(rows[0].ms) : 0;
 }
-async function registerFailure(key: string) {
+export async function registerFailure(key: string) {
   if (!limiterPool) {
     const m = memory.get(key);
     const count = m && Date.now() - m.at < 15 * 60_000 ? m.count + 1 : 1;
@@ -147,11 +147,13 @@ export async function login(req: Request, res: Response) {
   const password = typeof req.body?.password === 'string' ? req.body.password.slice(0, 200) : '';
   if (!passwordEnabled() || !safeEqual(password, config.appPassword)) {
     await registerFailure(key);
+    if ((await lockedFor(key)) > 0) securityLog('senha_bloqueada', req, 'muitas tentativas erradas');
     // Pequena espera fixa: deixa a força bruta bem mais lenta e não revela nada pelo tempo de resposta.
     await new Promise((r) => setTimeout(r, 400));
     return void res.status(401).json({ error: 'Senha incorreta' });
   }
   await clearFailures(key);
+  securityLog('entrou_senha', req, null, 0);
   setSession(req, res, OWNER);
   res.json({ ok: true });
 }
@@ -212,9 +214,13 @@ export async function googleCallback(req: Request, res: Response) {
 
   const email = String(payload.email).toLowerCase();
   const allowed = config.allowedEmails.length === 0 || email === config.ownerEmail || config.allowedEmails.includes(email);
-  if (!allowed || !users) return fail('nao-autorizado');
+  if (!allowed || !users) {
+    securityLog('google_recusado', req, email);
+    return fail('nao-autorizado');
+  }
   const user = await users.findOrCreate(email, payload.name ?? null, payload.picture ?? null);
   setSession(req, res, user.schema === 'public' ? OWNER : user.id);
+  securityLog('entrou_google', req, email, user.schema === 'public' ? OWNER : user.id);
   res.redirect('/');
 }
 

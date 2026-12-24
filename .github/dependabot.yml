@@ -1,0 +1,12 @@
+# Avisa (com pull request) quando sair correção de segurança nas bibliotecas do projeto.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      seguranca: { applies-to: security-updates, patterns: ['*'] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
