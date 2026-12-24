@@ -4,9 +4,9 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
-    open-pull-requests-limit: 5
-    groups:
-      seguranca: { applies-to: security-updates, patterns: ['*'] }
+    # 0 = só abre pull request de correção de segurança, nunca de versão nova comum.
+    open-pull-requests-limit: 0
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    open-pull-requests-limit: 0
