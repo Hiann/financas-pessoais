@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { IconX } from './Icons';
+import { LiquidGlass } from './LiquidGlass';
 import { useScrollLock } from '../hooks/useScrollLock';
 
 interface Props {
@@ -29,6 +30,7 @@ export function Modal({ open, title, onClose, children, wide = false }: Props) {
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
     >
+      <LiquidGlass blur={14} />
       <div className="modal__box">
         <header className="modal__header">
           <h2>{title}</h2>

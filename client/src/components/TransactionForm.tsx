@@ -292,7 +292,7 @@ export function TransactionForm({ categories, cards, accounts = [], initial, onS
           ) : (
             <label className="file-pick">
               <input type="file" accept="image/*,application/pdf" onChange={(e) => setReceipt(e.target.files?.[0] ?? null)} />
-              <span>{receipt ? receipt.name : 'Escolher foto ou PDF (até 5 MB)'}</span>
+              <span>{receipt ? receipt.name : 'Foto ou PDF'}</span>
             </label>
           )}
         </div>
