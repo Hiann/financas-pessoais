@@ -119,6 +119,8 @@ function CalendarDialog({ month, onClose, onPick, onPickDay }: DialogProps) {
   return (
     <div className="cal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="cal" role="dialog" aria-modal="true" aria-label="Escolher mês">
+        <LiquidGlass blur={14} />
+        <div className="cal__scroll">
         <header className="cal__header">
           <div>
             <span className="cal__eyebrow">calendário</span>
@@ -228,7 +230,8 @@ function CalendarDialog({ month, onClose, onPick, onPickDay }: DialogProps) {
 
         <footer className="cal__footer">
           <button className="btn btn--ghost" onClick={() => onPick(thisMonth)}>
-            Ir para o mês atual
+            <span className="cal__long">Ir para o mês atual</span>
+            <span className="cal__short">Mês atual</span>
           </button>
           <div className="cal__footer-right">
             <button className="btn btn--ghost" onClick={onClose}>
@@ -239,6 +242,7 @@ function CalendarDialog({ month, onClose, onPick, onPickDay }: DialogProps) {
             </button>
           </div>
         </footer>
+        </div>
       </div>
     </div>
   );

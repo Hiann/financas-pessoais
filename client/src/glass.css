@@ -190,3 +190,57 @@
   .recap__top li { min-height: 46px; padding: 0 16px; border-radius: 23px; background: rgba(var(--luz), .07); font-size: 15px; }
   .recap .btn--primary { width: 100%; height: 50px; border-radius: 25px; justify-content: center; color: #fff; font-size: 16px; font-weight: 700; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), 0 6px 20px rgba(0, 0, 0, .3); }
 }
+
+/* ===== Calendário do celular no mesmo vidro, compacto para caber sem rolar ===== */
+@media (max-width: 720px) {
+  .cal-overlay { padding: 12px; place-items: center; background: rgba(0, 0, 0, .38); backdrop-filter: none; -webkit-backdrop-filter: none; animation: cal-fundo .25s ease-out; }
+  .cal { --vidro: rgba(24, 24, 31, .62); --luz: 255, 255, 255; position: relative; display: block; width: 100%; max-width: 460px; max-height: none; overflow: hidden;
+    border: 0; border-radius: 34px; background: none; box-shadow: 0 24px 70px rgba(0, 0, 0, .45); transform-origin: 50% 0; animation: vidro-abre .38s cubic-bezier(.25, 1.25, .45, 1); }
+  .cal__scroll { position: relative; display: grid; gap: 12px; max-height: calc(100dvh - 24px); padding: 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .cal__scroll::-webkit-scrollbar { display: none; }
+
+  .cal__header { padding: 0 0 0 8px; border: 0; }
+  .cal__eyebrow, .cal__hint, .cal__long, .cal__days-head .cal__arrow, .cal__footer-right .btn--ghost { display: none; }
+  .cal__header h2 { margin: 0; font-size: 18px; font-weight: 700; }
+  .cal__header .icon-btn, .cal__arrow { width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(var(--luz), .12); color: var(--text-1); }
+
+  .cal__body { gap: 12px; }
+  .cal__months-panel, .cal__days-panel { gap: 8px; padding: 0; border: 0; }
+  .cal__year { padding: 3px; border-radius: 23px; background: rgba(var(--luz), .07); }
+  .cal__year strong { font-size: 18px; }
+  .cal__year .cal__arrow { height: 38px; background: none; }
+
+  .cal__months { gap: 6px; }
+  .cal__month { gap: 2px; padding: 7px 4px 8px; border: 0; border-radius: 18px; background: rgba(var(--luz), .07); text-align: center; }
+  .cal__month-name { justify-content: center; font-size: 14px; }
+  .cal__month-name em { display: none; }
+  .cal__month-value { font-size: 11px; color: var(--text-2); }
+  .cal__month-bar { display: none; }
+  .cal__month.is-open { box-shadow: inset 0 0 0 1.5px rgba(var(--accent-rgb), .55); }
+  .cal__month.is-selected { background: var(--accent); box-shadow: none; }
+  .cal__month.is-selected .cal__month-name, .cal__month.is-selected .cal__month-value { color: #fff; }
+
+  .cal__days-head { grid-template-columns: 1fr; padding-top: 2px; }
+  .cal__days-title strong { font-size: 16px; }
+  .cal__days-title span { font-size: 12px; color: var(--text-2); }
+  .cal__grid { gap: 3px; }
+  .cal__weekday { padding: 0; font-size: 11px; text-transform: none; letter-spacing: 0; }
+  .cal__day { height: 40px; border: 0; border-radius: 20px; font-size: 14px; gap: 0; }
+  .cal__day.level-0 { background: none; }
+  .cal__day small { font-size: 9px; line-height: 1; }
+  .cal__day.is-today { border: 0; box-shadow: inset 0 0 0 2px var(--accent); }
+  .cal__income { top: 3px; right: 8px; }
+  .cal__legend { justify-content: center; font-size: 11px; color: var(--text-2); }
+  .cal__scale i { width: 10px; height: 10px; border-radius: 50%; }
+
+  .cal__footer { position: sticky; bottom: 0; flex-direction: row; flex-wrap: nowrap; padding: 0; border: 0; }
+  .cal__footer-right { flex: 1; }
+  .cal__footer .btn { height: 50px; border-radius: 25px; font-size: 15px; font-weight: 700; }
+  .cal__footer > .btn--ghost { flex: none; width: auto; padding: 0 18px; border: 0; background: rgba(var(--luz), .12); }
+  .cal__short { display: inline; }
+  .cal__footer .btn--primary { color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), 0 6px 20px rgba(0, 0, 0, .3); }
+
+  :root[data-theme='light'] .cal { --vidro: rgba(255, 255, 255, .72); }
+  :root[data-theme='light'] .cal__scroll { --luz: 0, 0, 0; }
+}
+@keyframes cal-fundo { from { background-color: transparent; } }
