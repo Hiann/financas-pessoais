@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Logo } from './Logo';
 import { IconChart, IconFlag, IconHome, IconList, IconLogout, IconMore, IconPlus, IconSettings, IconTarget } from './Icons';
+import { LiquidGlass } from './LiquidGlass';
 
 export type Page = 'home' | 'transactions' | 'planning' | 'goals' | 'reports' | 'settings';
 
@@ -88,17 +89,18 @@ export function Sidebar({ page, onPage, collapsed, onToggle, badges, onLogout }:
 export function BottomNav({ page, onPage, onAdd, badges, onLogout }: { page: Page; onPage: (p: Page) => void; onAdd: () => void; badges: Partial<Record<Page, number>>; onLogout?: () => void }) {
   const [more, setMore] = useState(false);
   const byId = (id: Page) => PAGES.find((p) => p.id === id)!;
-  const left = [byId('home'), byId('transactions')];
-  const right = [byId('planning')];
   const extra = [byId('goals'), byId('reports'), byId('settings')];
   const go = (id: Page) => { setMore(false); onPage(id); };
   const render = (p: (typeof PAGES)[number]) => (
-    <button key={p.id} className={`bottomnav__item ${page === p.id ? 'is-active' : ''}`} onClick={() => go(p.id)} aria-current={page === p.id ? 'page' : undefined} aria-label={p.label} title={p.label}>
+    <button key={p.id} className={`bottomnav__item ${page === p.id && !more ? 'is-active' : ''}`} onClick={() => go(p.id)} aria-current={page === p.id ? 'page' : undefined} aria-label={p.label} title={p.label}>
       {p.icon}
+      <span>{p.short ?? p.label}</span>
       {badges[p.id] ? <i className="bottomnav__badge">{badges[p.id]}</i> : null}
     </button>
   );
   const extraActive = extra.some((p) => p.id === page);
+  const tabs = [byId('home'), byId('transactions'), byId('planning')];
+  const current = more || extraActive ? 3 : Math.max(0, tabs.findIndex((p) => p.id === page));
   return (
     <>
       {more && <div className="bottomnav__scrim" onClick={() => setMore(false)} />}
@@ -119,13 +121,18 @@ export function BottomNav({ page, onPage, onAdd, badges, onLogout }: { page: Pag
         </div>
       )}
       <nav className="bottomnav" aria-label="Menu">
-        {left.map(render)}
+        <div className="bottomnav__tabs" style={{ '--aba': current } as CSSProperties}>
+          <LiquidGlass />
+          <span className="bottomnav__pill" />
+          {tabs.map(render)}
+          <button className={`bottomnav__item ${extraActive || more ? 'is-active' : ''}`} onClick={() => setMore(!more)} aria-expanded={more} aria-label="Mais">
+            <IconMore />
+            <span>Mais</span>
+          </button>
+        </div>
         <button className="bottomnav__add" onClick={() => { setMore(false); onAdd(); }} aria-label="Novo lançamento">
+          <LiquidGlass />
           <IconPlus />
-        </button>
-        {right.map(render)}
-        <button className={`bottomnav__item ${extraActive || more ? 'is-active' : ''}`} onClick={() => setMore(!more)} aria-expanded={more} aria-label="Mais" title="Mais">
-          <IconMore />
         </button>
       </nav>
     </>

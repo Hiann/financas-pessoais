@@ -628,35 +628,6 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .duet-link__row { display: flex; gap: 8px; align-items: center; }
 .duet-link__row code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 8px 10px; border-radius: 8px; background: var(--bg-alt); font-size: 12px; }
 
-/* ===== Barra de baixo v3: cápsula flutuante, só ícones (estilo apps atuais) ===== */
-@media (max-width: 720px) {
-  .app__main, .app--mini .app__main { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
-  .bottomnav {
-    left: 14px !important; right: 14px !important; bottom: calc(12px + env(safe-area-inset-bottom)) !important;
-    height: 64px !important; padding: 0 8px !important; border-radius: 32px !important;
-    grid-template-columns: repeat(5, 1fr) !important; align-items: center !important;
-    background: color-mix(in srgb, var(--bg-alt) 78%, transparent) !important;
-    backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
-    border: 1px solid color-mix(in srgb, var(--text-1) 10%, transparent) !important;
-    box-shadow: 0 12px 34px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.04) !important;
-  }
-  .bottomnav__item { height: 48px !important; width: 100%; max-width: 64px; justify-self: center; padding: 0 !important;
-    display: grid !important; place-items: center !important; border-radius: 24px !important; color: var(--text-2) !important;
-    transition: background .2s, color .2s, transform .15s; }
-  .bottomnav__item::before { display: none !important; }
-  .bottomnav__item svg { width: 25px !important; height: 25px !important; }
-  .bottomnav__item.is-active { background: color-mix(in srgb, var(--text-1) 12%, transparent) !important; color: var(--text-1) !important; }
-  .bottomnav__item.is-active svg { stroke-width: 2.4; }
-  .bottomnav__item:active { transform: scale(.92); }
-  .bottomnav__badge { top: 6px !important; left: calc(50% + 7px) !important; }
-  /* "+" deixa de flutuar acima da barra: vira uma pílula laranja dentro da cápsula */
-  .bottomnav__add { margin: 0 !important; width: 52px !important; height: 44px !important; min-width: 52px; min-height: 44px; max-height: 44px;
-    aspect-ratio: auto; align-self: center !important; border: 0 !important; border-radius: 22px !important;
-    box-shadow: 0 6px 18px rgba(var(--accent-rgb), .45) !important; }
-  .bottomnav__add svg { width: 24px !important; height: 24px !important; stroke-width: 2.6; }
-  .bottomnav__sheet { bottom: calc(88px + env(safe-area-inset-bottom)); border-radius: 22px;
-    background: color-mix(in srgb, var(--bg-alt) 88%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
-}
 .bottomnav__sheet:has(.is-logout) { grid-template-columns: repeat(4, 1fr); }
 .bottomnav__sheet button.is-logout { color: var(--down, #ef4444); }
 @media (max-width: 600px) { .table__row { cursor: pointer; } .table__row .inline-edit, .table__row .paid-badge { pointer-events: none; } }
@@ -753,63 +724,3 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .recap__top { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 6px; text-align: left; }
 .recap__top li { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--text-1) 5%, transparent); }
 .recap__top span { display: flex; align-items: center; gap: 8px; }
-
-/* ===== Barra de baixo: vidro líquido (inspirado no iOS 26) =====
-   Camadas: vidro escuro translúcido com desfoque forte, borda de luz em degradê (mais clara em cima e embaixo),
-   reflexo curvo no topo, sombra interna para dar espessura e pílula de vidro no item ativo. */
-@media (max-width: 720px) {
-  .bottomnav {
-    background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.015) 55%, rgba(255,255,255,.04)),
-                rgba(12, 14, 22, .32) !important;
-    backdrop-filter: blur(16px) saturate(185%) contrast(1.05) brightness(1.05) !important;
-    -webkit-backdrop-filter: blur(16px) saturate(185%) contrast(1.05) brightness(1.05) !important;
-    border: 0 !important;
-    box-shadow:
-      0 18px 44px rgba(0,0,0,.45),
-      0 2px 6px rgba(0,0,0,.25),
-      inset 0 1px 1px rgba(255,255,255,.10),
-      inset 0 -10px 22px rgba(255,255,255,.025),
-      inset 0 10px 18px rgba(0,0,0,.18) !important;
-    isolation: isolate;
-    overflow: visible;
-  }
-  /* borda de luz: degradê que brilha mais em cima à esquerda e embaixo à direita, como a quina de um vidro */
-  .bottomnav::before {
-    content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
-    background: linear-gradient(150deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,.14) 22%, rgba(255,255,255,.05) 50%,
-                rgba(255,255,255,.12) 78%, rgba(255,255,255,.38) 100%);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor; mask-composite: exclude;
-  }
-  /* reflexo curvo no topo */
-  .bottomnav::after {
-    content: ''; position: absolute; left: 6%; right: 6%; top: 1px; height: 46%; border-radius: 30px 30px 50% 50% / 30px 30px 100% 100%;
-    pointer-events: none; z-index: 1;
-    background: linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,0));
-  }
-  .bottomnav__item { position: relative; z-index: 3; color: rgba(255,255,255,.78) !important; }
-  .bottomnav__item.is-active {
-    color: var(--accent) !important;
-    background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.05)) !important;
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), inset 0 1px 0 rgba(255,255,255,.30),
-                inset 0 -6px 12px rgba(0,0,0,.12), 0 4px 14px rgba(0,0,0,.22) !important;
-  }
-  .bottomnav__item.is-active svg { filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), .55)); }
-  /* "+" como gota de vidro laranja */
-  .bottomnav__add { position: relative; z-index: 3;
-    background: radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,.35), rgba(255,255,255,0) 55%),
-                linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent)) !important;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -4px 10px rgba(0,0,0,.18),
-                0 0 0 1px rgba(255,255,255,.18), 0 8px 22px rgba(var(--accent-rgb), .45) !important; }
-  .bottomnav__sheet {
-    background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02)), rgba(12,14,22,.45) !important;
-    backdrop-filter: blur(16px) saturate(185%) !important; -webkit-backdrop-filter: blur(16px) saturate(185%) !important;
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), inset 0 1px 0 rgba(255,255,255,.25), 0 18px 44px rgba(0,0,0,.45) !important;
-  }
-  :root[data-theme='light'] .bottomnav {
-    background: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,.28)), rgba(255,255,255,.25) !important;
-    box-shadow: 0 14px 34px rgba(0,0,0,.14), inset 0 1px 1px rgba(255,255,255,.9), inset 0 -8px 16px rgba(0,0,0,.04) !important;
-  }
-  :root[data-theme='light'] .bottomnav__item { color: rgba(20,20,30,.72) !important; }
-  :root[data-theme='light'] .bottomnav__item.is-active { color: var(--accent) !important; background: rgba(255,255,255,.65) !important; }
-}
