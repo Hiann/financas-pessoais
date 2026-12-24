@@ -139,3 +139,54 @@
 }
 @keyframes vidro-abre { from { transform: translateY(24px) scale(.86); } }
 @keyframes vidro-fundo { from { opacity: 0; } }
+
+/* ===== Cabeçalho do celular: botões e mês em vidro, flutuando sobre a página ===== */
+@media (max-width: 600px) {
+  /* Com hidden o body vira área de rolagem própria e o cabeçalho não gruda no topo */
+  body { overflow-x: clip; }
+  .topbar { --vidro: rgba(22, 22, 28, .36); --luz: 255, 255, 255; position: sticky; top: 0; pointer-events: none;
+    padding-top: calc(10px + env(safe-area-inset-top)); background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .topbar > * { pointer-events: auto; }
+  /* Ao rolar, o conteúdo some aos poucos atrás do título, sem faixa nem linha */
+  .topbar::before { content: ''; position: absolute; z-index: -1; top: 0; left: -14px; right: -14px; height: calc(84px + env(safe-area-inset-top)); pointer-events: none; opacity: 0; transition: opacity .25s;
+    background: linear-gradient(var(--bg) 45%, color-mix(in srgb, var(--bg) 80%, transparent) 68%, transparent); }
+  .topbar.is-scrolled::before { opacity: 1; }
+
+  .topbar .topbar__right { position: relative; gap: 0; padding: 3px; border-radius: 22px; }
+  .topbar .icon-btn--soft { position: relative; width: 40px; height: 38px; border: 0; border-radius: 19px; background: none; color: var(--text-1); }
+  .topbar .icon-btn--soft:active { background: rgba(var(--luz), .14); }
+  .topbar .icon-btn--soft[aria-pressed='true'] { color: var(--accent); }
+
+  .topbar .month-picker { position: relative; padding: 3px; border: 0; border-radius: 22px; background: none; transition: transform .28s ease, visibility .28s; }
+  .topbar .month-picker > button { position: relative; border: 0; border-radius: 19px; background: none; }
+  .topbar .month-picker .month-picker__today { background: rgba(var(--accent-rgb), .16); }
+  /* O mês sobe e sai quando a página rola: sobra só a linha do título */
+  .topbar.is-scrolled .month-picker { transform: translateY(-14px) scale(.96); visibility: hidden; transition-duration: .16s; }
+
+  :root[data-theme='light'] .topbar { --vidro: rgba(255, 255, 255, .55); }
+  :root[data-theme='light'] .topbar .icon-btn--soft:active { background: rgba(0, 0, 0, .07); }
+}
+
+/* ===== Avisos rápidos e resumo da semana no mesmo vidro ===== */
+@media (max-width: 720px) {
+  .toasts { left: 16px; right: 16px; bottom: calc(90px + env(safe-area-inset-bottom)); justify-items: center; }
+  .toast { --vidro: rgba(24, 24, 31, .55); --luz: 255, 255, 255; --tom: var(--accent); max-width: 100%; min-height: 48px; padding: 6px 20px 6px 16px; gap: 10px;
+    border: 0; border-radius: 24px; background: none; box-shadow: 0 10px 34px rgba(0, 0, 0, .35); font-size: 14px; font-weight: 600; animation: vidro-abre .38s cubic-bezier(.25, 1.25, .45, 1); }
+  .toast--success { --tom: var(--up); }
+  .toast--error { --tom: var(--down); }
+  .toast__text { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; line-height: 1.3; }
+  .toast__text::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--tom); }
+  .toast__action { position: relative; z-index: 1; flex: none; height: 36px; margin-right: -14px; padding: 0 16px; border: 0; border-radius: 18px; background: rgba(var(--luz), .14); color: var(--accent); font-size: 14px; }
+  .toast__timer { height: 100%; background: rgba(var(--luz), .07); pointer-events: none; }
+  :root[data-theme='light'] .toast { --vidro: rgba(255, 255, 255, .7); box-shadow: 0 8px 28px rgba(0, 0, 0, .18); }
+  :root[data-theme='light'] .toast__action { background: rgba(0, 0, 0, .07); }
+  :root[data-theme='light'] .toast__timer { background: rgba(0, 0, 0, .05); }
+
+  .recap { gap: 8px; }
+  .recap p { margin: 0; }
+  .recap__big { font-size: 38px; line-height: 1.1; }
+  .recap__line { margin-bottom: 8px; }
+  .recap__top { margin: 0 0 6px; gap: 8px; }
+  .recap__top li { min-height: 46px; padding: 0 16px; border-radius: 23px; background: rgba(var(--luz), .07); font-size: 15px; }
+  .recap .btn--primary { width: 100%; height: 50px; border-radius: 25px; justify-content: center; color: #fff; font-size: 16px; font-weight: 700; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), 0 6px 20px rgba(0, 0, 0, .3); }
+}

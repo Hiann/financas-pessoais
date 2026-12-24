@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { useScrollLock } from '../hooks/useScrollLock';
 import type { DayTotal, MonthTotals } from '../types';
 import { addMonths, currentMonth, money, moneyShort, monthLabel, today } from '../utils/format';
+import { LiquidGlass } from './LiquidGlass';
 import { IconCalendar, IconLeft, IconRight, IconX } from './Icons';
 
 interface Props {
@@ -23,6 +24,7 @@ export function MonthPicker({ month, onChange, open, onOpenChange: setOpen, onPi
 
   return (
     <div className="month-picker">
+      <LiquidGlass blur={8} />
       <button className="icon-btn" onClick={() => onChange(addMonths(month, -1))} aria-label="Mês anterior">
         <IconLeft />
       </button>

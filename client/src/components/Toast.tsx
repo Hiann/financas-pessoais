@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { LiquidGlass } from './LiquidGlass';
 
 type ToastKind = 'success' | 'error' | 'info';
 interface ToastAction {
@@ -34,7 +35,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div className="toasts" role="status" aria-live="polite">
         {items.map((t) => (
           <div key={t.id} className={`toast toast--${t.kind}`}>
-            <span>{t.message}</span>
+            <LiquidGlass blur={12} />
+            <span className="toast__text">{t.message}</span>
             {t.action && (
               <button
                 className="toast__action"

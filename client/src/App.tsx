@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from './api/client';
 import { IconEye, IconEyeOff, IconMoon, IconPlus, IconSettings, IconSun } from './components/Icons';
 import { LogoMark } from './components/Logo';
+import { LiquidGlass } from './components/LiquidGlass';
 import { Login } from './components/Login';
 import { Modal } from './components/Modal';
 import { MonthPicker } from './components/MonthPicker';
@@ -37,6 +38,13 @@ function readPage(): Page {
 
 function Dashboard({ authRequired, onLogout }: { authRequired: boolean; onLogout: () => void }) {
   const toast = useToast();
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Com o site aberto, renova a sessão a cada 2 minutos; fechado, ela cai em 10.
   useEffect(() => {
@@ -185,13 +193,14 @@ function Dashboard({ authRequired, onLogout }: { authRequired: boolean; onLogout
       <Sidebar page={page} onPage={setPage} collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} badges={badges} onLogout={authRequired ? onLogout : undefined} />
 
       <div className="app__main">
-        <header className="topbar">
+        <header className={`topbar ${scrolled ? 'is-scrolled' : ''}`}>
           <span className="topbar__logo only-mobile">
             <LogoMark size={28} />
           </span>
           <h1 className="topbar__title">{current.label}</h1>
           <MonthPicker month={month} onChange={changeMonth} open={calendarOpen} onOpenChange={setCalendarOpen} onPickDay={showDay} />
           <div className="topbar__right">
+            <LiquidGlass blur={8} />
             <button className="icon-btn icon-btn--soft" onClick={togglePrivacy} title={privacy ? 'Mostrar valores (P)' : 'Esconder valores (P)'} aria-pressed={privacy}>
               {privacy ? <IconEyeOff /> : <IconEye />}
             </button>
