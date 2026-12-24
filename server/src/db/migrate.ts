@@ -22,6 +22,14 @@ export async function migrate(pool: Pool, log = console.log): Promise<string[]> 
       mcp_token VARCHAR(64) UNIQUE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`);
+  // Tentativas de login erradas: guardadas no banco para o bloqueio valer em todas as instâncias da Vercel.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS app.login_attempts (
+      key VARCHAR(80) PRIMARY KEY,
+      count INT NOT NULL DEFAULT 0,
+      locked_until TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`);
   const [users] = await pool.query("SELECT schema_name AS schema FROM app.users WHERE schema_name <> 'public'");
   for (const u of users as { schema: string }[]) {
     ran.push(...(await asUser(u.schema, () => migrateSchema(pool, (m) => log(`${m} (${u.schema})`)))));

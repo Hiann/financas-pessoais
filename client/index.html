@@ -12,15 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <script>
-      (function () {
-        var pref = localStorage.getItem('financas_theme') || 'system';
-        var dark = pref === 'system' ? !window.matchMedia('(prefers-color-scheme: light)').matches : pref !== 'light';
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-        // Sempre abre com os valores escondidos; o olhinho mostra só nesta sessão.
-        document.documentElement.dataset.privacy = 'on';
-      })();
-    </script>
+    <script src="/boot.js"></script>
   </head>
   <body>
     <div id="root"></div>

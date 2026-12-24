@@ -3,6 +3,8 @@ import type { NextFunction, Request, Response } from 'express';
 import { config } from './config.ts';
 import { asUser } from './db/connection.ts';
 import type { User, Users } from './db/users.ts';
+import type { Pool } from './db/connection.ts';
+import { clientIp } from './security.ts';
 
 const COOKIE = 'financas_sessao';
 const STATE_COOKIE = 'financas_google';
@@ -10,12 +12,55 @@ const STATE_COOKIE = 'financas_google';
 const TTL_MS = 10 * 60_000;
 // Sem SESSION_SECRET, gera um segredo ao subir: as sessões caem quando o servidor reinicia.
 const secret = config.sessionSecret || randomBytes(32).toString('hex');
-const failures = new Map<string, { count: number; until: number }>();
 /** Id 0 = dono entrando pela senha (dados do schema public). */
 const OWNER = 0;
 
 let users: Users | null = null;
 export const setUsers = (u: Users) => void (users = u);
+let limiterPool: Pool | null = null;
+export const setLimiterPool = (p: Pool) => void (limiterPool = p);
+
+// ---- Bloqueio de força bruta ----
+// Por IP: 5 erros seguidos bloqueiam 1 minuto, e o bloqueio dobra a cada novo erro (até 30 min).
+// No geral: mais de 50 erros em 15 minutos (ataque de vários IPs) trava a senha por 15 minutos; o login com Google continua.
+const memory = new Map<string, { count: number; until: number; at: number }>();
+async function lockedFor(key: string): Promise<number> {
+  if (!limiterPool) {
+    const m = memory.get(key);
+    return m && m.until > Date.now() ? m.until - Date.now() : 0;
+  }
+  const [rows] = await limiterPool.query(
+    "SELECT EXTRACT(EPOCH FROM (locked_until - NOW())) * 1000 AS ms FROM app.login_attempts WHERE key IN (?, 'global') AND locked_until > NOW() ORDER BY locked_until DESC LIMIT 1",
+    [key],
+  );
+  return rows[0] ? Number(rows[0].ms) : 0;
+}
+async function registerFailure(key: string) {
+  if (!limiterPool) {
+    const m = memory.get(key);
+    const count = m && Date.now() - m.at < 15 * 60_000 ? m.count + 1 : 1;
+    memory.set(key, { count, at: Date.now(), until: count >= 5 ? Date.now() + Math.min(30 * 60_000, 60_000 * 2 ** (count - 5)) : 0 });
+    return;
+  }
+  for (const [k, limit, base, max] of [[key, 5, 60, 1800], ['global', 50, 900, 900]] as const) {
+    await limiterPool.query(
+      `INSERT INTO app.login_attempts (key, count, updated_at) VALUES (?, 1, NOW())
+       ON CONFLICT (key) DO UPDATE SET
+         count = CASE WHEN app.login_attempts.updated_at < NOW() - INTERVAL '15 minutes' THEN 1 ELSE app.login_attempts.count + 1 END,
+         updated_at = NOW()`,
+      [k],
+    );
+    await limiterPool.query(
+      `UPDATE app.login_attempts SET locked_until = NOW() + LEAST(?, ? * POWER(2, GREATEST(count - ?, 0))) * INTERVAL '1 second'
+       WHERE key = ? AND count >= ?`,
+      [max, base, limit, k, limit],
+    );
+  }
+}
+async function clearFailures(key: string) {
+  memory.delete(key);
+  await limiterPool?.query('DELETE FROM app.login_attempts WHERE key = ?', [key]);
+}
 
 const sign = (value: string) => createHmac('sha256', secret).update(value).digest('base64url');
 
@@ -92,19 +137,21 @@ export async function sessionInfo(req: Request, res: Response) {
   });
 }
 
-export function login(req: Request, res: Response) {
-  const ip = req.ip ?? 'local';
-  const f = failures.get(ip);
-  if (f && f.until > Date.now()) {
-    return void res.status(429).json({ error: 'Muitas tentativas. Espere um minuto e tente de novo.' });
+export async function login(req: Request, res: Response) {
+  const key = `ip:${clientIp(req)}`.slice(0, 80);
+  const wait = await lockedFor(key);
+  if (wait > 0) {
+    res.setHeader('Retry-After', String(Math.ceil(wait / 1000)));
+    return void res.status(429).json({ error: `Muitas tentativas. Tente de novo em ${Math.max(1, Math.ceil(wait / 60_000))} min, ou entre com o Google.` });
   }
-  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password.slice(0, 200) : '';
   if (!passwordEnabled() || !safeEqual(password, config.appPassword)) {
-    const count = (f?.count ?? 0) + 1;
-    failures.set(ip, { count, until: count >= 5 ? Date.now() + 60_000 : 0 });
+    await registerFailure(key);
+    // Pequena espera fixa: deixa a força bruta bem mais lenta e não revela nada pelo tempo de resposta.
+    await new Promise((r) => setTimeout(r, 400));
     return void res.status(401).json({ error: 'Senha incorreta' });
   }
-  failures.delete(ip);
+  await clearFailures(key);
   setSession(req, res, OWNER);
   res.json({ ok: true });
 }

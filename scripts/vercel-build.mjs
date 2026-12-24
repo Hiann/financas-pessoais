@@ -29,9 +29,15 @@ await build({
 });
 writeFileSync(`${fn}/.vc-config.json`, JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, maxDuration: 30 }, null, 2));
 
+// Mesmos cabeçalhos de segurança da API também nas páginas e arquivos estáticos (servidos direto pela Vercel).
+await build({ entryPoints: ['server/src/security.ts'], outfile: `${out}/.security.mjs`, bundle: true, platform: 'node', format: 'esm' });
+const { SECURITY_HEADERS } = await import(new URL(`../${out}/.security.mjs`, import.meta.url).href);
+rmSync(`${out}/.security.mjs`);
+
 writeFileSync(`${out}/config.json`, JSON.stringify({
   version: 3,
   routes: [
+    { src: '^/(.*)$', headers: SECURITY_HEADERS, continue: true },
     { src: '^/api(/.*)?$', dest: '/api' },
     { handle: 'filesystem' },
     { src: '^/(.*)$', dest: '/index.html' },

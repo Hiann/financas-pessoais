@@ -1,5 +1,4 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
-import cors from 'cors';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -16,15 +15,19 @@ import { createExtras, ExtrasError } from './db/extras.ts';
 import { mcpHandler } from './mcp.ts';
 import { createImporter } from './db/importer.ts';
 import { importRouter } from './routes/import.ts';
-import { googleCallback, googleStart, login, logout, requireAuth, sessionInfo, setUsers } from './auth.ts';
+import { googleCallback, googleStart, login, logout, requireAuth, sessionInfo, setLimiterPool, setUsers } from './auth.ts';
 import { createUsers } from './db/users.ts';
 import { config } from './config.ts';
+import { sameOrigin, securityHeaders } from './security.ts';
 
 export function createApp(pool: Pool, repo: Repository) {
   setUsers(createUsers(pool, config.ownerEmail));
+  setLimiterPool(pool);
   const app = express();
   app.disable('x-powered-by');
-  app.use(cors());
+  // Sem CORS: a API só atende o próprio site. Cabeçalhos de segurança em tudo e bloqueio de pedidos vindos de outro site.
+  app.use(securityHeaders);
+  app.use(sameOrigin);
   // Pedidos grandes (backup, importação, comprovante) têm limite próprio nas rotas deles.
   const smallJson = express.json({ limit: '50kb' });
   const BIG = /^\/api\/(backup|transactions\/bulk|transactions\/\d+\/receipt|import\/preview|import\/save|mcp\/[^/]+)$/;
@@ -46,7 +49,7 @@ export function createApp(pool: Pool, repo: Repository) {
   app.get('/api/session', (req, res, next) => sessionInfo(req, res).catch(next));
   app.get('/api/auth/google', googleStart);
   app.get('/api/auth/google/callback', (req, res, next) => googleCallback(req, res).catch(next));
-  app.post('/api/login', login);
+  app.post('/api/login', (req, res, next) => login(req, res).catch(next));
   app.post('/api/logout', logout);
   // Conector MCP: protegido pelo token secreto no próprio endereço.
   app.all('/api/mcp/:token', express.json({ limit: '5mb' }), mcpHandler);
@@ -75,6 +78,7 @@ export function createApp(pool: Pool, repo: Repository) {
 
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof AppError || err instanceof ExtrasError) return void res.status(err.status).json({ error: err.message });
+    if ((err as { type?: string }).type === 'entity.parse.failed') return void res.status(400).json({ error: 'JSON inválido' });
     if ((err as { type?: string }).type === 'entity.too.large') return void res.status(413).json({ error: 'Arquivo grande demais' });
     console.error(err);
     res.status(500).json({ error: 'Erro interno do servidor' });
